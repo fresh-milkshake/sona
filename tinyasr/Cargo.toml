@@ -1,0 +1,20 @@
+[package]
+name = "tinyasr"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Sona’s local TinyASR recognizer with context-aware decoding"
+publish = false
+keywords = ["speech-to-text", "asr", "speech-recognition", "transcription", "audio"]
+repository = "https://github.com/dkaraush/tinyasr"
+include = ["src/**", "Cargo.toml", "README.md", "LICENSE"]
+readme = "README.md"
+
+[lib]
+crate-type = ["rlib"]
+
+[features]
+default = ["std"]
+std = []
+
+[dependencies]

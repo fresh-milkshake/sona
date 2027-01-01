@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sona</title><link href="style.css" rel="stylesheet">
+<script defer src="icons.js"></script><script defer src="app.js"></script><script defer src="motion.js"></script><script defer src="models.js"></script><script defer src="controls.js"></script><script defer src="memory.js"></script><script defer src="files.js"></script>
+</head>
+<body>
+<main id="panel" data-mode="idle">
+<header data-drag>
+ <div class="brand" data-drag><i data-icon="logo"></i>Sona</div>
+
+ <button id="model" aria-haspopup="menu" aria-expanded="false" data-tip="Модель распознавания"><span>Модели</span><i data-icon="chevron-down"></i></button>
+ <div class="space" data-drag></div>
+ <button class="tool" id="mini" data-tip="Мини-панель" hidden><i data-icon="minimize-2"></i></button><button class="tool" id="pin" data-tip="Поверх других окон"><i data-icon="pin"></i></button>
+ <button class="tool" id="settings" data-tip="Настройки и словарь"><i data-icon="settings"></i></button>
+ <button class="tool" id="hide" data-tip="Скрыть в трей"><i data-icon="minus"></i></button>
+</header>
+<section id="studio">
+ <div id="setup" hidden data-drag>
+   <strong></strong><span></span><div class="transfer" hidden><div></div></div>
+ </div>
+ <div class="meter">
+   <div class="statusline" data-drag><span id="dot"></span><span id="label">Готово к записи</span><span class="space"></span><time>00:00</time></div>
+   <canvas data-drag id="wave" aria-hidden="true"></canvas>
+   <div id="bar" hidden><div></div></div>
+   <button id="inputQuick" aria-haspopup="listbox" aria-label="Выбрать микрофон"><i data-icon="mic"></i><span></span><i data-icon="chevron-down"></i></button>
+ </div>
+ <div class="paper" hidden>
+   <div id="caption"><i data-icon="file-text"></i><span id="source"></span><span class="space"></span><button id="learnedHint" hidden data-tip="Посмотреть запомненные замены"></button><span id="stats"></span></div>
+   <div id="preview"><span id="stable"></span> <span id="tentative"></span></div>
+   <textarea aria-label="Результат распознавания" spellcheck="false" id="editor" hidden></textarea>
+ </div>
+ <div id="initial" class="actions">
+   <button id="getModel" class="primary" hidden><i data-icon="download"></i><span>Выбрать модель</span></button>
+   <button id="record" class="primary" data-tip="Для ввода у курсора удерживайте горячие клавиши"><i data-icon="mic"></i>Записать<span id="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Space</kbd></span></button>
+   <button id="file" class="secondary"><i data-icon="file-up"></i>Файл</button>
+ </div>
+ <div id="live" class="actions" hidden>
+   <button id="abort" class="secondary square" data-tip="Отменить диктовку"><i data-icon="x"></i></button>
+   <button id="pause" class="secondary square" data-tip="Пауза"><i data-icon="pause"></i></button>
+   <button id="finish" data-tip="Завершить запись" class="primary"><i data-icon="square"></i><span>Завершить</span></button>
+ </div>
+ <div id="processing" class="actions" hidden>
+   <button id="cancel" class="secondary"><i data-icon="x"></i>Отменить</button>
+ </div>
+ <div id="result" class="actions" hidden>
+   <button id="again" class="secondary square" data-tip="Новая запись"><i data-icon="plus"></i></button>
+   <button id="retry" class="secondary square" data-tip="Повторить с выбранной моделью"><i data-icon="rotate-ccw"></i></button>
+   <button id="save" class="secondary square" data-tip="Сохранить TXT"><i data-icon="download"></i></button>
+   <button id="copy" class="primary"><i data-icon="copy"></i><span>Копировать</span></button>
+ </div>
+</section>
+<section id="prefs" hidden>
+ <div class="tabs slider" role="tablist" aria-label="Настройки">
+  <button role="tab" id="generalTab">Общие</button><button role="tab" id="keysTab">Клавиши</button><button role="tab" id="dictTab">Словарь</button><button role="tab" id="memoryTab">Память</button>
+ </div>
+ <div id="general" class="page" role="tabpanel">
+   <div class="col" id="micBox">
+    <span id="micLabel">Микрофон</span>
+    <button id="device" class="field" aria-labelledby="micLabel deviceName" aria-haspopup="listbox"><i data-icon="mic"></i><span id="deviceName"></span><i data-icon="chevron-down"></i></button>
+   </div>
+   <div id="threadPair">
+    <div><span>Диктовка · потоки CPU</span><div class="segments slider" id="threads" role="group" aria-label="Потоки CPU для диктовки"><button>1</button><button>2</button><button>3</button><button>4</button></div></div>
+    <div><span>Файлы · потоки CPU</span><div class="segments slider" id="fileThreads" role="group" aria-label="Потоки CPU для файлов"><button>1</button><button>2</button><button>3</button><button>4</button></div></div>
+   </div>
+   <button class="row switch" id="auto" role="switch">Копировать запись с панели</button>
+   <div class="col"><span>Тема</span>
+   <div id="themes" class="slider" role="group" aria-label="Цветовая тема">
+    <button data-theme="iris">Индиго</button><button data-theme="blue">Сапфир</button><button data-theme="plum">Аметист</button>
+   </div></div>
+ </div>
+ <div id="keysPage" class="page" role="tabpanel" hidden>
+  <div id="bindings"></div>
+  <div class="endrow"><button id="defaults"><i data-icon="rotate-ccw"></i>Сбросить</button><span id="keyHelp" role="status"></span></div>
+ </div>
+ <div id="dict" class="page" role="tabpanel" hidden>
+   <button class="row switch" id="standard" role="switch">Словарь IT-названий</button>
+   <label class="col">Мои слова<textarea id="custom" spellcheck="false" maxlength="3500" placeholder="Sona = сона, сонна&#10;Шмякодрон"></textarea></label>
+   <small>Одно слово на строку. После = можно перечислить варианты, которые нужно исправить.</small>
+ </div>
+ <div id="memoryPage" class="page" role="tabpanel" hidden>
+  <div id="memoryHome">
+  <button class="row switch" id="correction" role="switch" data-tip="Использовать знакомые названия и перепроверять спорные слова">Контекстная коррекция</button>
+  <button class="row switch" id="learning" role="switch" data-tip="Хранить на этом компьютере правки из редактора Sona и до шести соседних слов для каждой замены">Запоминать правки в Sona</button>
+  <button class="row sourceNav" id="openSources" aria-controls="contextSources">Источники названий<span id="sourceCount"></span><i data-icon="chevron-right"></i></button>
+  <div class="memoryBar"><span id="memoryCount"></span><button id="clearMemory">Очистить</button></div>
+  <div id="memoryList" tabindex="0" aria-label="Запомненные замены"></div>
+  </div>
+  <div id="contextSources" hidden>
+    <button class="row sourceNav" id="closeSources"><i data-icon="chevron-left"></i>Источники названий</button>
+    <button class="row switch" id="windowTitle" role="switch" data-tip="При диктовке по сочетанию клавиш">Заголовок активного окна</button>
+    <button class="row switch" id="sourceApps" role="switch" data-tip="Названия ярлыков в меню «Пуск»">Установленные приложения</button>
+    <button class="row switch" id="sourceWindows" role="switch" data-tip="Названия из заголовков видимых окон">Другие открытые окна</button>
+    <button class="row switch" id="sourceTabs" role="switch" data-tip="Только доступные названия вкладок, без содержимого страниц">Вкладки браузера</button>
+    <button class="row switch" id="sourceCaret" role="switch" data-tip="До 96 знаков при диктовке по сочетанию клавиш. Поля пароля пропускаются">Текст рядом с курсором</button>
+    <small>Подсказки хранятся только до конца записи.</small>
+  </div>
+ </div>
+ <div class="actions"><button id="back" class="secondary">Отмена</button><button id="apply" class="primary">Сохранить</button></div>
+</section>
+<section id="files" hidden>
+ <div class="fileTitle"><button class="tool" id="goUp" data-tip="На уровень выше"><i data-icon="arrow-up"></i></button><input id="path" aria-label="Путь к папке или файлу" spellcheck="false" autocomplete="off"><button id="go" class="tool" data-tip="Перейти"><i data-icon="corner-down-left"></i></button></div>
+ <div class="locations"><div id="places"></div><button id="allFiles" class="tool" aria-pressed="false" aria-label="Все файлы" data-tip="Показать все файлы"><i data-icon="list-filter"></i></button></div>
+ <div class="fileList" id="entries"></div>
+ <label id="exportName" hidden>Имя файла<input id="filename" autocomplete="off" spellcheck="false"></label>
+ <div class="actions"><button class="secondary" id="fileBack">Отмена</button><button id="fileAccept" class="primary">Открыть</button></div>
+</section>
+<div id="devices" class="popup" role="listbox" aria-label="Микрофоны" hidden></div>
+<div id="tooltip" role="tooltip" hidden></div>
+<div id="trayMenu" hidden>
+  <div class="trayTitle" data-drag><i data-icon="logo"></i>Sona<span class="space"></span><button class="tool" id="dismissTray" aria-label="Закрыть меню"><i data-icon="x"></i></button></div>
+  <button id="trayOpen"><i data-icon="audio-lines"></i>Показать панель</button>
+  <button id="trayRecord"><i data-icon="mic"></i><span>Начать диктовку</span></button>
+  <button id="trayFile"><i data-icon="file-up"></i>Открыть файл</button>
+  <button id="trayExit"><i data-icon="power"></i>Выйти из Sona</button>
+</div>
+<div id="confirm" hidden><div class="question"><span></span><div class="actions"><button id="no" class="secondary">Отмена</button><button id="yes" class="primary"></button></div></div></div>
+<div id="models" class="popup" role="menu" aria-label="Модели распознавания" hidden></div>
+<div id="drop" hidden><i data-icon="file-up"></i>Отпустите файл для расшифровки</div>
+<div id="notice" role="status" hidden></div>
+</main></body></html>
