@@ -19,3 +19,9 @@ __pycache__/
 .env*
 /checks/*.png
 /run.csv
+*.dpapi
+*.pfx
+*.key
+*.sig
+/local/
+/publish.ps1

@@ -3,7 +3,7 @@ const menu=$('#models');
 const descriptions={tiny:'Диктовка и названия',giga:'Связная русская речь'};
 let inventory={}, transfer=null;
 const ready=()=>!!inventory[cfg.model]?.installed;
-const sizeLabel=bytes=>Math.round(bytes/1048576)+' МиБ';
+const sizeLabel=bytes=>Math.round(bytes/1048576)+tr(' МиБ');
 
 function closeModels(){
   menu.hidden=true;
@@ -29,15 +29,15 @@ function renderSetup(){
   $('#getModel').hidden=!show;
   $('#file').hidden=$('#record').hidden=show;
   if(!show)return;
-  $('#setup strong').textContent=transfer?(transfer.remove?'Удаление ':'Загрузка ')+names[transfer.id]:'Установите модель';
-  $('#setup span').textContent=transfer?'Подготовка…':'После загрузки можно диктовать и расшифровывать файлы без интернета.';
+  $('#setup strong').textContent=transfer?(transfer.remove?tr('Удаление '):tr('Загрузка '))+names[transfer.id]:tr('Установите модель');
+  $('#setup span').textContent=transfer?tr('Подготовка…'):tr('После загрузки можно диктовать и расшифровывать файлы без интернета.');
   $('#setup .transfer').hidden=!transfer||transfer.remove;
   $('#setup .transfer div').style.transform='scaleX(0)';
-  $('#getModel span').textContent=transfer?'Управление моделями':'Выбрать модель';
+  $('#getModel span').textContent=transfer?tr('Управление моделями'):tr('Выбрать модель');
 }
 
 function renderModels(){
-  $('#model span').textContent=ready()?names[cfg.model]:'Модели';
+  $('#model span').textContent=ready()?names[cfg.model]:tr('Модели');
   menu.replaceChildren();
   for(const [id,info] of Object.entries(inventory)){
     const row=el('div','modelRow');
@@ -51,10 +51,10 @@ function renderModels(){
       if(id===cfg.model)title.append(glyph('check'));
     }else{
       select.setAttribute('role','menuitem');
-      select.ariaLabel='Скачать '+names[id]+', '+sizeLabel(info.size);
+      select.ariaLabel=tr('Скачать ')+names[id]+', '+sizeLabel(info.size);
     }
     const label=el('span');
-    label.append(title,el('small','',active?(transfer.remove?'Удаление…':'Подключение…'):descriptions[id]));
+    label.append(title,el('small','',active?(transfer.remove?tr('Удаление…'):tr('Подключение…')):tr(descriptions[id])));
     select.append(glyph(id==='tiny'?'zap':'brain-circuit'),label,el('span','modelSize',sizeLabel(info.size)));
     select.disabled=!!transfer;
     select.onclick=()=>{
@@ -64,7 +64,7 @@ function renderModels(){
     const action=el('button','modelAction');
     action.setAttribute('role','menuitem');
     action.disabled=!!transfer&&(!active||transfer.remove||transfer.cancelling);
-    const verb=active&&!transfer.remove?'Отменить загрузку':info.installed?'Удалить':'Скачать';
+    const verb=active&&!transfer.remove?tr('Отменить загрузку'):info.installed?tr('Удалить'):tr('Скачать');
     action.ariaLabel=action.dataset.tip=verb+' '+names[id];
     action.append(glyph(active&&!transfer.remove?'x':info.installed?'trash-2':'download'));
     action.onclick=async()=>{
@@ -72,12 +72,12 @@ function renderModels(){
       if(active){
         transfer.cancelling=true;
         action.disabled=true;
-        row.querySelector('small').textContent='Отмена…';
+        row.querySelector('small').textContent=tr('Отмена…');
         return invoke('cancel_download');
       }
       if(info.installed){
         closeModels();
-        if(!await confirmAction('Удалить '+names[id]+' и освободить '+sizeLabel(info.size)+'? Настройки и словарь сохранятся.','Удалить')){
+        if(!await confirmAction(tr('Удалить ')+names[id]+tr(' и освободить ')+sizeLabel(info.size)+tr('? Настройки и словарь сохранятся.'),tr('Удалить'))){
           openModels();return;
         }
       }
@@ -96,7 +96,7 @@ function renderModels(){
 function updateDownload([id,done,total]){
   if(transfer?.id!==id||transfer.cancelling||!total)return;
   const fraction=Math.min(done/total,1);
-  const label=done===total?'Проверка…':Math.floor(fraction*100)+'%  ·  '+sizeLabel(done)+' из '+sizeLabel(total);
+  const label=done===total?tr('Проверка…'):Math.floor(fraction*100)+'%  ·  '+sizeLabel(done)+tr(' из ')+sizeLabel(total);
   $('#setup span').textContent=label;
   const small=menu.querySelector('[data-model='+id+'] small');
   if(small)small.textContent=label;
@@ -111,28 +111,21 @@ async function refreshModels(preferred){
   renderModels();
 }
 
-async function manage(id,remove,privateAccess=false){
+async function manage(id,remove){
   if(transfer||busy)return;
   hideTip();banner.hidden=true;
   const task={id,remove};
-  transfer=task;renderModels();
+  transfer=task;renderModels();renderUpdates();
   menu.querySelector('.modelAction:enabled')?.focus({preventScroll:true});
   let error;
   try{
-    await invoke('manage_model',{model:id,remove,private:privateAccess});
+    await invoke('manage_model',{model:id,remove});
   }catch(e){error=String(e)}
   finally{
-    transfer=null;
+    transfer=null;renderUpdates();
     await refreshModels(!error&&!remove?id:null);
   }
   if(task.quit)return invoke('quit');
-  if(error==='private'){
-    closeModels();
-    if(!$('#trayMenu').hidden||!prefs.hidden||dialog)return;
-    const allow=await confirmAction('Репозиторий Sona закрыт. Использовать сохранённый вход GitHub для загрузки модели?','Разрешить');
-    if(allow){openModels();return manage(id,false,true)}
-    return;
-  }
   if(error&&error!=='cancelled'){closeModels();notice(error,true);return}
   if(!error&&!remove)closeModels();
   if(!menu.hidden)openModels();

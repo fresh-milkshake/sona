@@ -2,16 +2,18 @@ const {chromium}=require("playwright-core");
 const {pathToFileURL}=require('url');
 (async()=>{
 const browser=await chromium.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:true});
-const page=await browser.newPage({viewport:{width:408,height:236},deviceScaleFactor:1.75});
+const page=await browser.newPage({locale:'ru-RU',viewport:{width:408,height:236},deviceScaleFactor:1.75});
 page.setDefaultTimeout(5000); const assert=require("node:assert/strict");const errors=[];page.on('pageerror',e=>errors.push(String(e)));
 await page.exposeFunction('resizeMock',height=>page.setViewportSize({width:height===62?344:408,height}));
 await page.addInitScript(()=>{
 window.models=JSON.parse(sessionStorage.getItem("mockModels"))||[{size:40461808,installed:false},{size:252602871,installed:false}];
 window.cb={};window.calls=[];window.__TAURI__={core:{invoke:async(key,args={})=>{window.calls.push({key,args});
+if(key==='app_version')return '1.8.0';
+if(key==='check_update')return window.available||null;
+if(key==='install_update')throw 'Обновление не прошло проверку подписи или формата.';
 if(key==='model_status')return structuredClone(window.models);
 if(key==='manage_model'){
   const item=window.models[args.model==='tiny'?0:1];
-  if(window.needLogin&&!args.private)throw 'private';
   if(window.deferDownload)await new Promise((ok,fail)=>window.stopDownload=()=>fail('cancelled'));
   item.installed=!args.remove;
   sessionStorage.setItem('mockModels',JSON.stringify(window.models));
@@ -34,10 +36,9 @@ assert(await q('#getModel').isVisible());
 await page.evaluate(()=>cb['hold-down']([1,true]));
 assert(!await page.evaluate(()=>calls.some(c=>c.key==='start_hold')));
 await click('#getModel');await shot('available');
-await page.evaluate(()=>window.needLogin=true);
-await click('[data-model=tiny]');await shot('private');await click('#yes');
+await click('[data-model=tiny]');
 await q('#record').waitFor();
-await page.evaluate(()=>{window.needLogin=false;window.deferDownload=true});
+await page.evaluate(()=>{window.deferDownload=true});
 await click('#model');await shot('models');
 await click('[data-model=giga]');await page.evaluate(()=>cb['model-progress'](['giga',120000000,252602871]));
 await shot('downloading');
@@ -56,6 +57,70 @@ await click('#model');await click('.modelRow:first-child .modelAction');await cl
 await q('#getModel').waitFor();await click('#getModel');await click('[data-model=tiny]');
 await q('#record').waitFor();
 await shot('idle');
+// UI language and update controls must work independently of the recognition language.
+await click('#settings');await click('#appTab');await shot('app-ru');
+assert.equal(await q('#autoUpdates').getAttribute('aria-checked'),'true');
+await click('[data-language=en]');await shot('app-en');
+assert.equal(await q('html').getAttribute('lang'),'en');
+assert.equal(await q('#apply').innerText(),'Save');
+await click('#back');
+assert.equal(await q('html').getAttribute('lang'),'ru');
+await click('#settings');await click('#appTab');await click('[data-language=en]');
+await click('#autoUpdates');await click('#apply');
+await page.reload();await q('#record').waitFor();
+await page.waitForTimeout(2250);
+assert.equal(await page.evaluate(()=>calls.filter(x=>x.key==='check_update').length),0);
+assert.equal(await q('html').getAttribute('lang'),'en');
+const assertEnglish=async()=>{
+  const labels=await page.evaluate(()=>{
+    const strings=[document.body.innerText];
+    for(const n of document.querySelectorAll('[data-tip],[aria-label],[placeholder]')){
+      if(!n.getClientRects().length)continue;
+      strings.push(n.getAttribute('aria-label')||'',n.dataset.tip||'',n.getAttribute('placeholder')||'');
+    }
+    return strings.flatMap(s=>s.split('\n')).filter(v=>/[а-яё]/i.test(v))
+  });
+  assert.deepEqual(labels,[])
+};
+await assertEnglish();await shot('panel-en');
+await click('#file');await q('.entry').first().waitFor();
+assert.equal(await q('#fileAccept').innerText(),'Open');
+assert.equal(await q('#places button').first().getAttribute('aria-label'),'Downloads');
+await click('#fileBack');
+await page.evaluate(async()=>{
+  await start('C:/Audio/Recording.ogg');
+  cb.progress([134,480,Array.from({length:91},(_,i)=>255*(.6+.4*Math.sin(i/5))*(.5+.45*Math.sin(i*1.7)))]);
+  cb.words(['Мы проверили, как звучит запись с микрофона. На графике видны паузы между словами.',true]);
+});
+await shot('transcription-en');
+await page.evaluate(()=>cb.complete([480,21.5,false,'',0,'']));
+assert.match(await q('#stats').innerText(),/21.50 s/);
+assert.match(await q('#editor').inputValue(),/Мы проверили/);
+await click('#again');
+await click('#model');await assertEnglish();await shot('models-en');await press('Escape');
+await click('#settings');
+for(const tab of ['general','keys','dict','memory','app']){
+  await click('#'+tab+'Tab');await assertEnglish();await shot(tab+'-en');
+  assert(await page.evaluate(()=>[...document.querySelectorAll('#prefs .page:not([hidden])')].every(p=>p.scrollHeight<=p.clientHeight+1)),tab);
+  if(tab==='memory'){await click('#openSources');await assertEnglish();await click('#closeSources')}
+}
+await click('#updateButton');await page.waitForTimeout(180);
+assert.match(await q('#updateStatus').innerText(),/up to date/);
+await page.evaluate(()=>window.available='1.10.0');
+await click('#updateButton');await shot('available-en');
+assert.match(await q('#updateStatus').innerText(),/1\.10\.0/);
+await click('#updateButton');await click('#no');
+assert(!await page.evaluate(()=>calls.some(c=>c.key==='install_update')));
+await click('#updateButton');await click('#yes');await page.waitForTimeout(220);
+assert.match(await q('#notice').innerText(),/signature/);
+await click('#notice button');await click('#autoUpdates');await click('#apply');await page.reload();await q('#record').waitFor();
+await page.waitForFunction(()=>calls.some(c=>c.key==='check_update'));
+await click('#record');await page.evaluate(()=>cb.complete([0,0,false,'Микрофон недоступен',0,'']));
+assert.match(await q('#notice').innerText(),/Microphone unavailable/);
+await click('#notice button');await page.evaluate(()=>cb.tray(true));await assertEnglish();await click('#trayOpen');
+await click('#settings');await click('#appTab');await click('[data-language=ru]');await click('#apply');
+await page.reload();await q('#record').waitFor();
+assert.equal(await q('html').getAttribute('lang'),'ru');
 // Learning starts empty, applies on the next job, and never needs access to a
 // third-party text field. These names are independent of any evaluation audio.
 assert.deepEqual(await page.evaluate(()=>changes('Новый ней ро открыт','Новый Neyro открыт')),[{from:'ней ро',to:'Neyro',cues:['новый','открыт']}]);

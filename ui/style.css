@@ -236,7 +236,22 @@ main.floating{pointer-events:none;border-radius:18px;padding:9px 15px 11px;backg
 @keyframes appear{from{transform:translateY(3px);opacity:0}to{transform:translateY(0);opacity:1}}
 @media(max-width:370px){main{padding-inline:10px}.brand{margin-right:4px}#file{flex-basis:88px}#keys{margin-left:0}#keys kbd{padding-inline:3px}#model{padding-inline:6px}.binding{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}}
-#prefs .tabs{--count:4}
+#prefs .tabs{--count:5}
+#prefs .tabs button{font-size:12px}
+#appPage{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 2px 6px}
+.languageLine{font-size:14px;font-weight:600}
+#languages{--count:2;width:188px}
+#languages::before{background:var(--selected)}
+#languages .on{color:var(--signal)}
+.updateTitle{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;border-top:1px solid var(--line);margin-top:11px;padding-top:13px}
+#appVersion{font-weight:500;font-size:12px;color:var(--muted)}
+#autoUpdates{height:39px;font-size:13px}
+#updateStatus{font-size:12px;line-height:17px;color:var(--soft);min-height:20px;overflow-wrap:anywhere}
+#updateStatus.error{color:#ff998b}
+#updateButton{height:40px;border-radius:10px;font-weight:600;margin-top:3px}
+#settings.hasUpdate,#appTab.hasUpdate{position:relative}
+.hasUpdate::after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--signal);box-shadow:0 0 0 2px var(--base)}
+@media(max-width:370px){#languages{width:168px}#prefs .tabs button{font-size:11.5px}#autoUpdates{font-size:12px}}
 #threadPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding-block:4px 0}
 #threadPair>div>span{display:block;color:var(--soft);font-size:12px;line-height:20px;margin-bottom:4px}
 #threadPair .segments{width:100%}

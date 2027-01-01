@@ -1,5 +1,5 @@
 'use strict';
-const themes=['iris','blue','plum'],tabs=['general','keysPage','dict','memoryPage'];
+const themes=['iris','blue','plum'],tabs=['general','keysPage','dict','memoryPage','appPage'];
 const defaultKeys={record:'Ctrl+Alt+Space',pause:'Ctrl+Shift+KeyP',mini:'Ctrl+Shift+KeyM',file:'Ctrl+KeyO',save:'Ctrl+KeyS'};
 const actions={record:'Удерживать для ввода',pause:'Пауза и продолжение',mini:'Мини-панель',file:'Открыть файл',save:'Сохранить текст'};
 cfg.keys={...defaultKeys,...cfg.keys};
@@ -37,23 +37,28 @@ $$('.slider').forEach(group=>group.onkeydown=e=>{
   target.focus();target.click();
 });
 function settings(show){
-  if(busy||dialog)return;
+  if(updating||busy||dialog)return;
   clearTransient();
   prefs.hidden=!show;studio.hidden=show;$('#settings').classList.toggle('on',show);$('#model').disabled=show;
   if(show){
     learnEdits();
-    draft={theme:cfg.theme,device:cfg.device,keys:{...cfg.keys},fileThreads:cfg.fileThreads,learned:cfg.learned.slice()};
+    draft={language:cfg.language,theme:cfg.theme,device:cfg.device,keys:{...cfg.keys},fileThreads:cfg.fileThreads,learned:cfg.learned.slice()};
     slide($('#fileThreads'),cfg.fileThreads-1);
     loadMemory();
+    setSwitch($('#autoUpdates'),cfg.autoUpdates);
+    slide($('#languages'),language==='en'?1:0);
+    renderUpdates();
+    if(availableVersion)currentTab=4;
     tab(currentTab);threads(cfg.threads);skin(cfg.theme);setSwitch($('#auto'),cfg.auto);setSwitch($('#standard'),cfg.standard);
     $('#custom').value=cfg.custom;renderKeys();deviceLabel();
-  }else{skin(cfg.theme);$('#settings').focus({preventScroll:true})}
+  }else{if(language!==cfg.language)previewLanguage(cfg.language);skin(cfg.theme);$('#settings').focus({preventScroll:true})}
   resize();
 }
 $('#settings').onclick=()=>settings(prefs.hidden);$('#back').onclick=()=>settings(false);
-$('#apply').onclick=async()=>{
-  if(capture){notice('Нажмите сочетание или Esc');return}
-  const vals={...draft,...memoryOptions(),threads:tempThreads,custom:$('#custom').value.trim(),standard:$('#standard').ariaChecked==='true',auto:$('#auto').ariaChecked==='true'};
+$('#apply').onclick=()=>saveSettings(true);
+async function saveSettings(close){
+  if(capture){notice(tr('Нажмите сочетание или Esc'));return}
+  const vals={...draft,autoUpdates:$('#autoUpdates').ariaChecked==='true',...memoryOptions(),threads:tempThreads,custom:$('#custom').value.trim(),standard:$('#standard').ariaChecked==='true',auto:$('#auto').ariaChecked==='true'};
   const btn=$('#apply');btn.disabled=true;
   try{
     try{await invoke('validate',{custom:vals.custom,standard:vals.standard})}catch(e){tab(2);throw e}
@@ -61,12 +66,16 @@ $('#apply').onclick=async()=>{
       try{await invoke('bind',{combo:vals.keys.record});registered=true}
       catch(e){tab(1);throw e}
     }
-    Object.assign(cfg,vals);persist();deviceLabel();renderHint();settings(false);
+    const changed=vals.autoUpdates!==cfg.autoUpdates;
+    Object.assign(cfg,vals);persist();deviceLabel();renderHint();
+    if(changed)scheduleUpdates();
+    if(close)settings(false);
+    return true;
   }catch(e){notice(e,true)}finally{btn.disabled=false}
 };
 function deviceLabel(){
-  $('#deviceName').textContent=draft.device||'Системный по умолчанию';
-  $('#inputQuick span').textContent=cfg.device||'Системный микрофон';
+  $('#deviceName').textContent=draft.device||tr('Системный по умолчанию');
+  $('#inputQuick span').textContent=cfg.device||tr('Системный микрофон');
 }
 function closeDevice(){
   listId++;$('#devices').hidden=true;deviceTarget=null;
@@ -78,16 +87,16 @@ async function deviceMenu(button){
   const id=++listId,box=$('#devices'),quick=button.id==='inputQuick';
   box.style.top=quick?'':(button.getBoundingClientRect().bottom+4)+'px';
   box.classList.toggle('quick',quick);button.ariaExpanded='true';box.hidden=false;
-  box.replaceChildren(el('div','empty','Поиск микрофонов…'));
+  box.replaceChildren(el('div','empty',tr('Поиск микрофонов…')));
   const current=quick?cfg.device:draft.device;
   let devices=[];
-  try{devices=await invoke('devices')}catch{notice('Не удалось получить список микрофонов',true)}
+  try{devices=await invoke('devices')}catch{notice(tr('Не удалось получить список микрофонов'),true)}
   if(id!==listId)return;
   box.replaceChildren();
   for(const name of new Set(['',...devices,...(current?[current]:[])])){
     const b=el('button');b.setAttribute('role','option');b.ariaSelected=String(current===name);
     b.disabled=!!name&&!devices.includes(name);
-    b.append(glyph('mic'),el('span','',name?(b.disabled?'Недоступен · ':'')+name:'Системный по умолчанию'),glyph('check'));
+    b.append(glyph('mic'),el('span','',name?(b.disabled?tr('Недоступен · '):'')+name:tr('Системный по умолчанию')),glyph('check'));
     b.onclick=()=>{
       if(quick){cfg.device=name;persist()}else draft.device=name;
       deviceLabel();closeDevice();button.focus({preventScroll:true});
@@ -106,37 +115,38 @@ document.addEventListener('pointerdown',e=>{
 window.addEventListener('blur',()=>{closeDevice();stopCapture();hideTip()});
 function keyCaps(target,combo){
   target.replaceChildren();
-  if(!combo){target.textContent='Не задано';return}
-  const legends={Space:'Пробел',Backquote:'`',Comma:',',Period:'.',Slash:'/',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',Semicolon:';',Quote:"'",PageDown:'PgDn',PageUp:'PgUp'};
+  if(!combo){target.textContent=tr('Не задано');return}
+  const legends={Space:tr('Пробел'),Backquote:'`',Comma:',',Period:'.',Slash:'/',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',Semicolon:';',Quote:"'",PageDown:'PgDn',PageUp:'PgUp'};
   for(const part of combo.split('+'))target.append(el('kbd','',legends[part]||part.replace(/^Key|^Digit/,'')));
 }
 function renderHint(){
   const hint=$('#keys');
   keyCaps(hint,cfg.keys.record);hint.hidden=!registered||!cfg.keys.record;
   $('#record').classList.toggle('long',cfg.keys.record.length>15);
-  $('#record').ariaLabel='Записать'+(hint.hidden?'':' '+cfg.keys.record);
+  $('#record').ariaLabel=tr('Записать')+(hint.hidden?'':' '+cfg.keys.record);
 }
 async function registerKeys(){
   try{await invoke('bind',{combo:cfg.keys.record});registered=true}
-  catch{registered=false;notice('Горячая клавиша занята. Измените её в настройках.',true)}
+  catch{registered=false;notice(tr('Горячая клавиша занята. Измените её в настройках.'),true)}
   renderHint();
 }
 function renderKeys(){
   for(const b of $$('#bindings button')){
     const name=b.dataset.action,active=capture===name;
+    b.firstElementChild.textContent=tr(actions[name]);
     b.classList.toggle('capturing',active);
     const out=b.lastElementChild;
-    if(active)out.textContent='Нажмите клавиши';
+    if(active)out.textContent=tr('Нажмите клавиши');
     else keyCaps(out,draft.keys[name]);
   }
-  $('#keyHelp').textContent=capture?'Esc — отмена, Backspace — убрать':'';
+  $('#keyHelp').textContent=capture?tr('Esc — отмена, Backspace — убрать'):'';
 }
 function stopCapture(){
   if(!capture)return;
   capture=null;renderKeys();
 }
 for(const [id,title] of Object.entries(actions)){
-  const b=el('button','row binding');b.dataset.action=id;b.append(el('span','',title),el('span','keyCombo'));
+  const b=el('button','row binding');b.dataset.action=id;b.append(el('span','',tr(title)),el('span','keyCombo'));
   b.onclick=()=>{capture=capture===id?null:id;renderKeys();$('#notice').hidden=true};
   $('#bindings').append(b);
 }
@@ -163,7 +173,7 @@ function comboFor(e){
 function assignKey(combo){
   if(!capture)return;
   if(combo&&Object.entries(draft.keys).some(([k,v])=>k!==capture&&v===combo)){
-    $('#keyHelp').textContent='Уже назначено другому действию';return
+    $('#keyHelp').textContent=tr('Уже назначено другому действию');return
   }
   draft.keys[capture]=combo;stopCapture();
 }
@@ -205,10 +215,10 @@ function tray(open){
   if(keepWarning)banner.hidden=false;
   $('#trayMenu').hidden=!open;
   panel.classList.toggle('tray',open);
-  $('#trayRecord span').textContent=busy&&mode==='live'?'Завершить диктовку':'Начать диктовку';
+  $('#trayRecord span').textContent=busy&&mode==='live'?tr('Завершить диктовку'):tr('Начать диктовку');
   $('#trayRecord').disabled=dialog||mode==='file'||!prefs.hidden;
   $('#trayFile').disabled=busy||dialog||!prefs.hidden||!ready()||!!transfer;
-  if(!busy&&(!ready()||transfer))$('#trayRecord span').textContent='Управление моделями';
+  if(!busy&&(!ready()||transfer))$('#trayRecord span').textContent=tr('Управление моделями');
   $('#trayMenu').inert=!open;
   for(const item of $$('header,#studio,#prefs,#files'))item.inert=open;
   resize();
@@ -218,16 +228,17 @@ $('#trayRecord').onclick=()=>{tray(false);toggle()};
 $('#trayFile').onclick=()=>{tray(false);choose()};
 $('#trayExit').onclick=async()=>{
   if(transfer){
-    if(await confirmAction('Прервать установку модели и выйти из Sona?','Выйти')){
+    if(await confirmAction(tr('Прервать установку модели и выйти из Sona?'),tr('Выйти'))){
       if(!transfer)return invoke('quit');
       transfer.quit=true;
       await invoke('cancel_download');
     }
     return;
   }
-  if(!(busy||result)||await confirmAction(busy?'Прервать распознавание и выйти?':'Выйти из Sona? Текст в окне будет закрыт.','Выйти'))invoke('quit');
+  if(!(busy||result)||await confirmAction(busy?tr('Прервать распознавание и выйти?'):tr('Выйти из Sona? Текст в окне будет закрыт.'),tr('Выйти')))invoke('quit');
 };
 document.addEventListener('keydown',e=>{
+  if(updating){e.preventDefault();return}
   hideTip();
   if(answer){
     if(e.key==='Escape'){e.preventDefault();answer(false)}
@@ -240,7 +251,7 @@ document.addEventListener('keydown',e=>{
     if(physicalKey(e)==='Backspace'){assignKey('');return}
     if(/^(Alt|Shift|Control|Meta)/.test(physicalKey(e)))return;
     const combo=comboFor(e);
-    if(!combo||['Alt+F4','Alt+Space','Ctrl+Alt+Delete','F12'].includes(combo))$('#keyHelp').textContent='Попробуйте Ctrl или Alt и букву';
+    if(!combo||['Alt+F4','Alt+Space','Ctrl+Alt+Delete','F12'].includes(combo))$('#keyHelp').textContent=tr('Попробуйте Ctrl или Alt и букву');
     else assignKey(combo);
     return;
   }

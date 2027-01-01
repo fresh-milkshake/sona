@@ -8,8 +8,10 @@ function icon(el,id){
 $$('[data-icon]').forEach(x=>icon(x,x.dataset.icon));
 $$('button[data-tip]').forEach(x=>x.setAttribute('aria-label',x.dataset.tip));
 const panel=$('#panel'), studio=$('#studio'), prefs=$('#prefs'), editor=$('#editor'), preview=$('#preview'), wave=$('#wave');
-let cfg={model:'tiny',threads:2,fileThreads:4,standard:true,custom:'',device:'',auto:false,pinned:false,theme:"iris",keys:{},correction:true,learning:true,windowTitle:false,sourceApps:false,sourceWindows:false,sourceTabs:false,sourceCaret:false,learned:[]};
+let cfg={language:'ru',autoUpdates:true,model:'tiny',threads:2,fileThreads:4,standard:true,custom:'',device:'',auto:false,pinned:false,theme:"iris",keys:{},correction:true,learning:true,windowTitle:false,sourceApps:false,sourceWindows:false,sourceTabs:false,sourceCaret:false,learned:[]};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('sona-v1')||'{}'))}catch{}
+if(!localStorage.getItem('sona-v1')&&navigator.language.toLowerCase().startsWith('en'))cfg.language='en';
+useLanguage(cfg.language);
 const names={tiny:'TinyASR',giga:'GigaAM v4'};
 function persist(){localStorage.setItem('sona-v1',JSON.stringify(cfg))}
 let mode='idle',busy=false,paused=false,finishing=false,dialog=false,result=null,lastFile=null;
@@ -26,9 +28,9 @@ function notice(message,error=false,title=''){
   else panel.querySelector('header').after(banner);
   const body=el('div','message');
   if(title)body.append(el('strong','',title));
-  body.append(el('span','',String(message)));
+  body.append(el('span','',messageText(message)));
   const close=el('button','tool');
-  close.ariaLabel='Закрыть сообщение';close.append(glyph('x'));close.onclick=()=>banner.hidden=true;
+  close.ariaLabel=tr('Закрыть сообщение');close.append(glyph('x'));close.onclick=()=>banner.hidden=true;
   banner.replaceChildren(glyph(title?'mic-off':error?'circle-alert':'check'),body,close);
   banner.classList.toggle('error',error);
   banner.classList.toggle('inline',inline);
@@ -70,16 +72,16 @@ function setMode(m){
   $('#initial').hidden=m!=='idle';$('#live').hidden=m!=='live';$('#processing').hidden=m!=='file';$('#result').hidden=m!=='result';
   $('.paper').hidden=m==='idle';preview.hidden=m==='result';editor.hidden=m!=='result';
   $('#settings').disabled=busy;$('#model').disabled=busy||!prefs.hidden;
-  $('#hide').dataset.tip=m==='live'?'Завершить запись и скрыть в трей':'Скрыть в трей';
+  $('#hide').dataset.tip=m==='live'?tr('Завершить запись и скрыть в трей'):tr('Скрыть в трей');
   $('#hide').setAttribute('aria-label',$('#hide').dataset.tip);
   panel.classList.toggle('paused',paused);
-  if(m==='idle'){renderSetup();$('#label').textContent='Готово к записи';$('time').textContent='00:00'}
+  if(m==='idle'){renderSetup();$('#label').textContent=tr('Готово к записи');$('time').textContent='00:00'}
   resize();
 }
 function compact(on){
   panel.classList.toggle('mini',Boolean(on));
   const b=$('#mini');
-  b.dataset.tip=on?'Показать текст':'Мини-панель';
+  b.dataset.tip=on?tr('Показать текст'):tr('Мини-панель');
   b.setAttribute('aria-label',b.dataset.tip);
   icon($('#mini i'),on?'maximize-2':'minimize-2');
 }
@@ -106,12 +108,15 @@ function showResult(r){
   result.base=r.text;
   $('#learnedHint').hidden=true;
   editor.value=r.text;
-  $('#source').textContent=r.file?names[r.model]+' · '+basename(r.file):names[r.model];
-  $('#source').dataset.tip=r.file||'Диктовка';
-  $('#stats').textContent=fmt(r.seconds)+' · '+(r.file?r.elapsed.toFixed(2).replace('.',',')+' с':r.text.split(/\s+/).filter(Boolean).length+' сл.');
+  resultLabels(r);
   $('#retry').hidden=!r.file;
-  icon($('#copy i'),'copy');$('#copy span').textContent='Копировать';
+  icon($('#copy i'),'copy');$('#copy span').textContent=tr('Копировать');
   setMode('result');editor.oninput();
+}
+function resultLabels(r){
+  $('#source').textContent=r.file?names[r.model]+' · '+basename(r.file):names[r.model];
+  $('#source').dataset.tip=r.file||tr('Диктовка');
+  $('#stats').textContent=fmt(r.seconds)+' · '+(r.file?r.elapsed.toFixed(2).replace('.',language==='ru'?',':'.')+tr(' с'):r.text.split(/\s+/).filter(Boolean).length+tr(' сл.'));
 }
 editor.oninput=()=>{
   if(!result)return;
@@ -133,9 +138,9 @@ function reset(){
 function pauseStyle(){
   panel.classList.toggle('paused',paused);
   const button=$('#pause');
-  button.dataset.tip=paused?'Продолжить':'Пауза';button.setAttribute('aria-label',button.dataset.tip);
+  button.dataset.tip=paused?tr('Продолжить'):tr('Пауза');button.setAttribute('aria-label',button.dataset.tip);
   icon($('#pause i'),paused?'play':'pause');
-  $('#label').textContent=paused?'Пауза':floating()?'Диктовка':'Идёт запись';
+  $('#label').textContent=paused?tr('Пауза'):floating()?tr('Диктовка'):tr('Идёт запись');
 }
 async function start(file=null,hold=null){
   if(dialog||busy||answer||!prefs.hidden)return;
@@ -145,10 +150,10 @@ async function start(file=null,hold=null){
   held=hold;
   $('#notice').hidden=true;busy=true;paused=finishing=havePreview=false;lastFile=file;
   resetMotion();
-  $('#stable').textContent='';$('#tentative').textContent=file?'Подготовка записи…':'Говорите, здесь появится текст…';
+  $('#stable').textContent='';$('#tentative').textContent=file?tr('Подготовка записи…'):tr('Говорите, здесь появится текст…');
   $('time').textContent='00:00';$('#bar div').style.transform='scaleX(0)';$('#drop').hidden=true;
   $$('#live button,#cancel').forEach(b=>b.disabled=false);pauseStyle();
-  $('#label').textContent=file?basename(file):'Подключение микрофона…';
+  $('#label').textContent=file?basename(file):tr('Подключение микрофона…');
   setMode(file?'file':'live');
   const {model,threads,custom,standard,device}=cfg;
   const job={model,threads:file?cfg.fileThreads:threads,custom,standard,device,file,
@@ -168,7 +173,7 @@ function choose(){if(!ready()||transfer)openModels();else openFiles(false)}
 async function finish(cancel=false,hidden=false){
   if(!busy||finishing)return;
   finishing=true;$$('#live button,#cancel').forEach(b=>b.disabled=true);
-  $('#label').textContent=cancel?'Отмена…':'Завершаю…';
+  $('#label').textContent=cancel?tr('Отмена…'):tr('Завершаю…');
   if(!hidden)await invoke('control',{action:cancel?'cancel':'stop'});
 }
 function toggle(){
@@ -189,12 +194,13 @@ async function copy(){
   const r=result;
   await invoke('copy_text',{text:editor.value});
   if(result!==r)return;
-  icon($('#copy i'),'clipboard-check');$('#copy span').textContent='Скопировано';
-  clearTimeout(copyTimer);copyTimer=setTimeout(()=>{icon($('#copy i'),'copy');$('#copy span').textContent='Копировать'},1800);
+  icon($('#copy i'),'clipboard-check');$('#copy span').textContent=tr('Скопировано');
+  clearTimeout(copyTimer);copyTimer=setTimeout(()=>{icon($('#copy i'),'copy');$('#copy span').textContent=tr('Копировать')},1800);
 }
 $('#copy').onclick=copy;
 document.addEventListener('contextmenu',e=>e.preventDefault());
 const events={
+  'update-progress':percent=>{updateProgress=percent;renderUpdates()},
   'model-progress':payload=>updateDownload(payload),
   'hold-down'([id,external]){
     if(capture){assignKey(cfg.keys.record);return}
@@ -218,7 +224,7 @@ const events={
     }
     $('#bar').hidden=!total;if(total)$('#bar div').style.transform='scaleX('+Math.min(1,pos/total)+')';
     $('time').textContent=total?Math.min(99,Math.floor(100*pos/total))+'%':fmt(pos);
-    if(!havePreview)$('#tentative').textContent='Распознаю речь…';
+    if(!havePreview)$('#tentative').textContent=tr('Распознаю речь…');
   },
   words([text,stable]){
     if(!busy||(!text&&!havePreview))return;
@@ -233,17 +239,18 @@ const events={
       restore();
       if(!cancelled){
         if(error){refreshModels();notice(error,true)}
-        else notice(lastFile?'Проверьте звуковую дорожку файла.':'Проверьте микрофон и громкость записи.',true,'Речь не распознана');
+        else notice(lastFile?tr('Проверьте звуковую дорожку файла.'):tr('Проверьте микрофон и громкость записи.'),true,tr('Речь не распознана'));
       }
       return;
     }
     showResult({text,seconds,elapsed,file:lastFile,model:cfg.model});
     if(!external)revealLastWords();
-    if(error)notice('Получена часть текста. '+error,true);
+    if(error)notice(tr('Получена часть текста. ')+messageText(error),true);
     else if(delivery)notice(delivery,true);
     else if(!external&&!lastFile&&cfg.auto)copy();
   },
   tuck(){
+    if(updating)return;
     if(mode==='live')finish(false,true);
     if(answer)answer(false);
     clearTransient();
@@ -251,21 +258,22 @@ const events={
     if(dialog)closeFiles();
     if(!prefs.hidden)settings(false);
   },
-  tray(open){tray(open)},
+  tray(open){if(!updating)tray(open)},
   toggle,choose
 };
 async function init(){
   await Promise.all(Object.entries(events).map(([name,cb])=>listen(name,e=>cb(e.payload))));
   await getCurrentWebviewWindow().onDragDropEvent(({payload})=>{
-    if(busy||answer||dialog||!prefs.hidden||!$('#trayMenu').hidden)return;
+    if(updating||busy||answer||dialog||!prefs.hidden||!$('#trayMenu').hidden)return;
     $('#drop').hidden=!['enter','over'].includes(payload.type);
     if(payload.type==='drop'&&payload.paths.length){
-      if(payload.paths.length===1)start(payload.paths[0]);else notice('Перетащите один файл',true)
+      if(payload.paths.length===1)start(payload.paths[0]);else notice(tr('Перетащите один файл'),true)
     }
   });
   await refreshModels();if(cfg.pinned)await pin(true);
   await document.fonts.ready;
   await invoke('present');
+  startUpdates();
   if(ready())await registerKeys();
   draw();
 }

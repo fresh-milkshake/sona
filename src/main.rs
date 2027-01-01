@@ -12,6 +12,7 @@ mod jobs;
 mod models;
 use models::{cancel_download, manage_model, model_status};
 mod sources;
+mod update;
 use audio::{CANCEL, PAUSE, RUN, STOP};
 use jobs::{Control, Job};
 use std::sync::atomic::Ordering::SeqCst;
@@ -20,6 +21,7 @@ use tauri::{
     AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+use update::{app_version, check_update, install_update};
 
 fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -135,6 +137,7 @@ fn copy_text(text: String) -> Result<(), String> {
     clipboard_win::set_clipboard_string(&text).map_err(|_| "Буфер обмена занят".to_string())
 }
 fn main() {
+    update::after_restart();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -187,7 +190,10 @@ fn main() {
             validate,
             model_status,
             manage_model,
-            cancel_download
+            cancel_download,
+            app_version,
+            check_update,
+            install_update
         ])
         .run(tauri::generate_context!())
         .expect("Sona startup");

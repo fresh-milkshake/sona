@@ -13,10 +13,10 @@ async function openFiles(save){
   browserView.hidden=false;studio.hidden=true;panel.classList.add('browsing');
   $('#model').disabled=$('#settings').disabled=true;
   $('#exportName').hidden=!saving;$('#allFiles').hidden=saving;
-  $('#fileAccept').textContent=saving?'Сохранить':'Открыть';
+  $('#fileAccept').textContent=saving?tr('Сохранить'):tr('Открыть');
   $('#fileAccept').disabled=true;
-  if(saving)filename.value=(result?.file?basename(result.file).replace(/\.[^.]+$/,''):'Расшифровка')+'.txt';
-  entries.textContent='Открываю папку…';
+  if(saving)filename.value=(result?.file?basename(result.file).replace(/\.[^.]+$/,''):tr('Расшифровка'))+'.txt';
+  entries.textContent=tr('Открываю папку…');
   pathField.value='';$('#goUp').disabled=true;resize();
   const id=++request;
   if(!locations.length)locations=await invoke('places');
@@ -25,16 +25,16 @@ async function openFiles(save){
   for(const place of locations){
     const button=el('button');button.append(glyph(place.icon));
     if(place.icon==='hard-drive')button.append(place.name);
-    button.dataset.tip=place.name;button.ariaLabel=place.name;
+    button.dataset.tip=button.ariaLabel=tr(place.name);
     button.onclick=()=>loadDir(place.path);list.append(button);
   }
   const fallback=locations.find(x=>x.icon===(saving?'file-text':'download'))||locations[0];
   const dest=lastDir||fallback?.path;
-  if(dest)await loadDir(dest);else entries.textContent='Введите путь к папке';
+  if(dest)await loadDir(dest);else entries.textContent=tr('Введите путь к папке');
 }
 function bytes(n){
   const i=Math.min(3,Math.max(0,Math.floor(Math.log(n||1)/Math.log(1024))));
-  return (n/1024**i).toLocaleString('ru-RU',{maximumFractionDigits:1})+' '+['Б','КБ','МБ','ГБ'][i];
+  return (n/1024**i).toLocaleString(language,{maximumFractionDigits:1})+' '+[tr('Б'),tr('КБ'),tr('МБ'),tr('ГБ')][i];
 }
 function chooseEntry(item,b){
   if(item.folder){loadDir(item.path);return}
@@ -47,7 +47,7 @@ async function loadDir(path){
   const id=++request;selection=null;
   $('#fileAccept').disabled=true;$('#goUp').disabled=true;
   $('#notice').hidden=true;pathField.value=path;
-  entries.replaceChildren(el('div','empty','Открываю папку…'));
+  entries.replaceChildren(el('div','empty',tr('Открываю папку…')));
   try{
     const reply=await invoke('list_dir',{path,save:saving,all:$('#allFiles').ariaPressed==='true'});
     if(id!==request)return;
@@ -55,7 +55,7 @@ async function loadDir(path){
     pathField.value=lastDir;pathField.scrollLeft=pathField.scrollWidth;
     $('#goUp').disabled=!folder.up;$('#fileAccept').disabled=!saving||!filename.value.trim();
     entries.replaceChildren();entries.scrollTop=0;
-    if(!reply.items.length){entries.append(el('div','empty',saving?'Нет текстовых файлов':'Нет аудио и видео'));return}
+    if(!reply.items.length){entries.append(el('div','empty',saving?tr('Нет текстовых файлов'):tr('Нет аудио и видео')));return}
     let offset=0;
     function page(){
       entries.querySelector('.more')?.remove();
@@ -70,7 +70,7 @@ async function loadDir(path){
       }
       entries.append(frag);offset+=120;
       if(offset<reply.items.length){
-        const more=el('button','more','Показать ещё');more.onclick=page;entries.append(more)
+        const more=el('button','more',tr('Показать ещё'));more.onclick=page;entries.append(more)
       }
     }
     page();
@@ -92,17 +92,17 @@ async function accept(){
   btn.disabled=true;
   try{
     if(!await invoke('save_txt',payload)){
-      if(id!==request||!await confirmAction('Файл с таким именем уже есть. Заменить его?','Заменить'))return;
+      if(id!==request||!await confirmAction(tr('Файл с таким именем уже есть. Заменить его?'),tr('Заменить')))return;
       await invoke('save_txt',{...payload,replace:true});
     }
-    if(id===request){closeFiles();notice('Текст сохранён')}
+    if(id===request){closeFiles();notice(tr('Текст сохранён'))}
   }catch(e){notice(e,true)}
   finally{if(id===request)btn.disabled=false}
 }
 $('#fileAccept').onclick=accept;$('#fileBack').onclick=closeFiles;
 $('#allFiles').onclick=()=>{
   const b=$('#allFiles'),all=b.ariaPressed!=='true';
-  b.classList.toggle('on',all);b.ariaPressed=String(all);b.dataset.tip=all?'Только аудио и видео':'Показать все файлы';
+  b.classList.toggle('on',all);b.ariaPressed=String(all);b.dataset.tip=all?tr('Только аудио и видео'):tr('Показать все файлы');
   if(folder)loadDir(folder.location);
 };
 $('#places').onwheel=e=>{if(e.deltaY){e.preventDefault();$('#places').scrollLeft+=e.deltaY}};

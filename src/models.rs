@@ -1,17 +1,11 @@
 use crate::jobs::Control;
-use reqwest::{
-    blocking::{Client, Response},
-    redirect::Policy,
-    StatusCode,
-};
+use reqwest::blocking::{Client, Response};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
     io::{Read, Write},
-    os::windows::process::CommandExt,
     path::PathBuf,
-    process::{Command, Stdio},
     sync::{
         atomic::{AtomicU8, Ordering::SeqCst},
         Arc, LazyLock,
@@ -25,7 +19,6 @@ struct Asset {
     name: String,
     size: u64,
     sha256: String,
-    id: u64,
 }
 #[derive(Deserialize)]
 struct Catalog {
@@ -42,7 +35,6 @@ const CANCELLED: u8 = 6;
 const DISK: &str = "Не удалось записать модель. Проверьте свободное место и доступ к папке.";
 const NETWORK: &str = "Не удалось скачать модель. Проверьте интернет и повторите попытку.";
 const DAMAGED: &str = "Размер или SHA-256 не совпадает. Повторите загрузку.";
-const LOGIN: &str = "Нет доступа. Войдите в Git Credential Manager или задайте SONA_GITHUB_TOKEN.";
 type Result<T> = std::result::Result<T, &'static str>;
 
 fn assets(model: &str) -> Result<&'static [Asset]> {
@@ -105,7 +97,6 @@ impl Store {
     fn install(
         &self,
         model: &str,
-        private: bool,
         flag: &AtomicU8,
         mut progress: impl FnMut(u64, u64),
     ) -> Result<()> {
@@ -117,17 +108,15 @@ impl Store {
         let client = Client::builder()
             .user_agent(concat!("Sona/", env!("CARGO_PKG_VERSION")))
             .https_only(true)
-            .redirect(Policy::none())
             .connect_timeout(Duration::from_secs(12))
             .timeout(Duration::from_secs(35))
             .build()
             .map_err(|_| NETWORK)?;
-        let token = if private { Some(github_login()?) } else { None };
         let mut done = 0;
         let mut last = Instant::now();
         for f in files {
             check(flag)?;
-            let response = download(&client, f, token.as_deref())?;
+            let response = download(&client, f)?;
             let mut out = fs::File::create(staging.path().join(&f.name)).map_err(|_| DISK)?;
             save(response, &mut out, f, flag, |n| {
                 if last.elapsed() >= Duration::from_millis(100) {
@@ -192,84 +181,15 @@ fn save(
     Ok(())
 }
 
-// Only after explicit consent, and only for the fixed GitHub API endpoint.
-// Git Credential Manager supplies authentication only. Downloads use HTTPS.
-fn github_login() -> Result<String> {
-    if let Ok(value) = std::env::var("SONA_GITHUB_TOKEN") {
-        if !value.trim().is_empty() {
-            return Ok(value);
-        }
-    }
-    let path = std::env::var_os("PATH").ok_or(LOGIN)?;
-    let git = std::env::split_paths(&path)
-        .filter(|p| p.is_absolute())
-        .map(|p| p.join("git.exe"))
-        .find(|p| p.is_file())
-        .ok_or(LOGIN)?;
-    let mut child = Command::new(git)
-        .args(["credential-manager", "get"])
-        .env("GCM_INTERACTIVE", "never")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .creation_flags(0x08000000)
-        .stdin(Stdio::piped())
-        .stderr(Stdio::null())
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(|_| LOGIN)?;
-    child
-        .stdin
-        .take()
-        .ok_or(LOGIN)?
-        .write_all(b"protocol=https\nhost=github.com\n\n")
-        .map_err(|_| LOGIN)?;
-    let output = child.wait_with_output().map_err(|_| LOGIN)?;
-    if !output.status.success() {
-        return Err(LOGIN);
-    }
-    std::str::from_utf8(&output.stdout)
-        .map_err(|_| LOGIN)?
-        .lines()
-        .find_map(|line| line.strip_prefix("password="))
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-        .ok_or(LOGIN)
-}
-
-fn download(client: &Client, f: &Asset, token: Option<&str>) -> Result<Response> {
-    let request = if let Some(token) = token {
-        client
-            .get(format!(
-                "https://api.github.com/repos/fresh-milkshake/sona/releases/assets/{}",
-                f.id
-            ))
-            .header("Accept", "application/octet-stream")
-            .bearer_auth(token)
-    } else {
-        client.get(format!(
+fn download(client: &Client, f: &Asset) -> Result<Response> {
+    client
+        .get(format!(
             "https://{}/releases/download/{}/{}",
             CATALOG.repo, CATALOG.tag, f.name
         ))
-    };
-    let mut response = request.send().map_err(|_| NETWORK)?;
-    // Signed CDN URLs never receive the Authorization header.
-    for _ in 0..3 {
-        if !response.status().is_redirection() {
-            break;
-        }
-        let url = response
-            .headers()
-            .get("location")
-            .and_then(|v| v.to_str().ok())
-            .ok_or(NETWORK)?;
-        response = client.get(url).send().map_err(|_| NETWORK)?;
-    }
-    match response.status() {
-        StatusCode::OK => Ok(response),
-        StatusCode::NOT_FOUND | StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
-            Err(if token.is_none() { "private" } else { LOGIN })
-        }
-        _ => Err(NETWORK),
-    }
+        .send()
+        .and_then(|r| r.error_for_status())
+        .map_err(|_| NETWORK)
 }
 
 #[tauri::command]
@@ -284,12 +204,7 @@ impl Drop for Guard {
     }
 }
 #[tauri::command]
-pub async fn manage_model(
-    app: AppHandle,
-    model: String,
-    remove: bool,
-    private: bool,
-) -> Result<()> {
+pub async fn manage_model(app: AppHandle, model: String, remove: bool) -> Result<()> {
     assets(&model)?;
     let control = app.state::<Control>();
     control
@@ -307,7 +222,7 @@ pub async fn manage_model(
         if store.status(&model)?.installed {
             return Ok(());
         }
-        store.install(&model, private, &lease.0, |done, total| {
+        store.install(&model, &lease.0, |done, total| {
             let _ = app.emit("model-progress", (&model, done, total));
         })
     })
@@ -331,7 +246,6 @@ mod tests {
             name: "sample".into(),
             size: 3,
             sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into(),
-            id: 0,
         };
         let state = AtomicU8::new(INSTALLING);
         let mut output = Vec::new();
@@ -366,22 +280,15 @@ mod tests {
         assert!(!tmp.path().join("tiny/main.tzf").exists());
     }
     #[test]
-    #[ignore = "Downloads both packages from GitHub with optional private authentication"]
+    #[ignore = "Downloads both packages from the public GitHub release"]
     fn github_roundtrip() {
         let tmp = tempfile::tempdir().unwrap();
         let store = Store(tmp.path().to_owned());
         let flag = AtomicU8::new(INSTALLING);
         for id in ["tiny", "giga"] {
-            let private = std::env::var_os("SONA_PRIVATE_TEST").is_some();
             let start = Instant::now();
             let mut bytes = 0;
-            let result = store.install(id, false, &flag, |n, _| bytes = n);
-            if private && result == Err("private") {
-                assert!(!store.status(id).unwrap().installed);
-                store.install(id, true, &flag, |n, _| bytes = n).unwrap();
-            } else {
-                result.unwrap();
-            }
+            store.install(id, &flag, |n, _| bytes = n).unwrap();
             assert_eq!(bytes, store.status(id).unwrap().size);
             println!("{id}: {bytes} bytes in {:?}", start.elapsed());
             let path = store.path(id).unwrap();

@@ -2,7 +2,7 @@
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sona</title><link href="style.css" rel="stylesheet">
-<script defer src="icons.js"></script><script defer src="app.js"></script><script defer src="motion.js"></script><script defer src="models.js"></script><script defer src="controls.js"></script><script defer src="memory.js"></script><script defer src="files.js"></script>
+<script defer src="i18n.js"></script><script defer src="icons.js"></script><script defer src="app.js"></script><script defer src="motion.js"></script><script defer src="models.js"></script><script defer src="controls.js"></script><script defer src="memory.js"></script><script defer src="files.js"></script><script defer src="updates.js"></script>
 </head>
 <body>
 <main id="panel" data-mode="idle">
@@ -52,7 +52,7 @@
 </section>
 <section id="prefs" hidden>
  <div class="tabs slider" role="tablist" aria-label="Настройки">
-  <button role="tab" id="generalTab">Общие</button><button role="tab" id="keysTab">Клавиши</button><button role="tab" id="dictTab">Словарь</button><button role="tab" id="memoryTab">Память</button>
+  <button role="tab" id="generalTab">Общие</button><button role="tab" id="keysTab">Клавиши</button><button role="tab" id="dictTab">Словарь</button><button role="tab" id="memoryTab">Память</button><button role="tab" id="appTab" data-tip="Язык и обновления">Sona</button>
  </div>
  <div id="general" class="page" role="tabpanel">
    <div class="col" id="micBox">
@@ -95,6 +95,19 @@
     <button class="row switch" id="sourceCaret" role="switch" data-tip="До 96 знаков при диктовке по сочетанию клавиш. Поля пароля пропускаются">Текст рядом с курсором</button>
     <small>Подсказки хранятся только до конца записи.</small>
   </div>
+ </div>
+ <div id="appPage" class="page" role="tabpanel" hidden>
+   <div class="row languageLine">
+    <span id="langLabel">Язык интерфейса</span>
+    <div id="languages" class="slider" role="group" aria-labelledby="langLabel">
+     <button data-language="ru">Русский</button><button data-language="en">English</button>
+    </div>
+   </div>
+   <small>Язык распознавания — русский.</small>
+   <div class="updateTitle"><span>Обновления</span><span id="appVersion"></span></div>
+   <button class="row switch" id="autoUpdates" role="switch">Автоматически проверять обновления</button>
+   <div id="updateStatus" role="status"></div>
+   <button id="updateButton" class="secondary"><i data-icon="rotate-ccw"></i><span>Проверить обновления</span></button>
  </div>
  <div class="actions"><button id="back" class="secondary">Отмена</button><button id="apply" class="primary">Сохранить</button></div>
 </section>

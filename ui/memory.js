@@ -12,7 +12,7 @@ function lockOptions(){
   for(const id of memoryIds.slice(1))$('#'+id).disabled=$('#correction').ariaChecked!=='true';
   $('#openSources').disabled=$('#correction').ariaChecked!=='true';
   const count=memoryIds.slice(2).filter(id=>$('#'+id).ariaChecked==='true').length;
-  $('#sourceCount').textContent=count?count+' из 5':'Выключены';
+  $('#sourceCount').textContent=count?count+tr(' из 5'):tr('Выключены');
 }
 function sourcesView(open,focus=true){
   $('#memoryHome').hidden=open;$('#contextSources').hidden=!open;
@@ -23,17 +23,17 @@ $('#closeSources').onclick=()=>sourcesView(false);
 for(const id of memoryIds)$('#'+id).addEventListener('click',lockOptions);
 function renderMemory(){
   const target=$('#memoryList'),items=draft.learned;
-  $('#memoryCount').textContent='Локальные замены · '+items.length;
+  $('#memoryCount').textContent=tr('Локальные замены · ')+items.length;
   $('#clearMemory').hidden=!items.length;
   target.replaceChildren();
   if(!items.length){
-    target.append(el('small','empty','Исправь название в тексте Sona и выйди из редактора. Здесь появится замена.'));
+    target.append(el('small','empty',tr('Исправь название в тексте Sona и выйди из редактора. Здесь появится замена.')));
     return;
   }
   for(const [index,pair] of items.entries()){
     const row=el('div','change');
     const del=el('button','tool');
-    del.append(glyph('x'));del.ariaLabel='Забыть замену '+pair.from;
+    del.append(glyph('x'));del.ariaLabel=tr('Забыть замену ')+pair.from;
     del.onclick=()=>{draft.learned.splice(index,1);renderMemory()};
     row.append(el('span','',pair.from),glyph('chevron-right'),el('span','',pair.to));
     if(pair.hits>1)row.append(el('small','',pair.hits+'×'));
@@ -42,7 +42,7 @@ function renderMemory(){
   }
 }
 $('#clearMemory').onclick=async()=>{
-  if(await confirmAction('Убрать все запомненные замены? Изменения вступят в силу после сохранения.','Очистить')){
+  if(await confirmAction(tr('Убрать все запомненные замены? Изменения вступят в силу после сохранения.'),tr('Очистить'))){
     draft.learned=[];renderMemory();
   }
 };
@@ -110,7 +110,7 @@ function learnEdits(){
   cfg.learned=mergeEdits(cfg.learned,updates);
   persist();
   const badge=$('#learnedHint');
-  badge.hidden=false;badge.textContent='Память · '+cfg.learned.length;
+  badge.hidden=false;badge.textContent=tr('Память · ')+cfg.learned.length;
 }
 editor.addEventListener('blur',learnEdits);
 window.addEventListener('pagehide',learnEdits);

@@ -15,7 +15,7 @@ Offline Russian dictation and audio transcription for Windows. Hold **Ctrl + Alt
 
 | Dictation | File transcription |
 |:---:|:---:|
-| <img src="docs/screenshots/panel.png" width="370" alt="Dictation"> | <img src="docs/screenshots/transcription.png" width="370" alt="File transcription"> |
+| <img src="docs/screenshots/panel-en.png" width="370" alt="Dictation"> | <img src="docs/screenshots/transcription-en.png" width="370" alt="File transcription"> |
 
 ## Features
 
@@ -27,10 +27,14 @@ Offline Russian dictation and audio transcription for Windows. Hold **Ctrl + Alt
 ## Installation
 
 1. Extract the [ZIP archive](https://github.com/fresh-milkshake/sona/releases/latest/download/Sona-Windows-x64.zip) and run `Sona.exe`. Keep the `assets` folder next to it.
-2. Click **Выбрать модель** and download a model. No GitHub account is required. Once installed, recognition works offline.
+2. Click **Choose a model** and download a model. No GitHub account is required. Once installed, recognition works offline.
 3. For audio files, add [FFmpeg and FFprobe](https://ffmpeg.org/download.html#build-windows) to your `PATH`. Microphone dictation works without them.
 
-The Windows build requires an x86-64-v3 CPU and [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). The interface is in Russian.
+The Windows build requires an x86-64-v3 CPU and [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). Choose **English** or **Russian** under **Settings → Sona**. The language setting changes the interface only.
+
+## Updates
+
+Sona checks [GitHub Releases](https://github.com/fresh-milkshake/sona/releases/latest) at startup and every 12 hours. A dot on the settings icon marks a new stable version. Open **Settings → Sona** to install it, check manually or turn automatic checks off. Sona verifies the archive signature before replacing files and restarting. Save your transcript first.
 
 ## Shortcuts
 
@@ -41,6 +45,6 @@ The Windows build requires an x86-64-v3 CPU and [WebView2](https://developer.mic
 | `Ctrl + Shift + M` | Toggle the mini panel while recording |
 | `Ctrl + O` / `Ctrl + S` | Open audio / save text |
 
-Change shortcuts under **Настройки → Клавиши**. Hiding the panel keeps Sona running in the system tray.
+Change shortcuts under **Settings → Keys**. Hiding the panel keeps Sona running in the system tray.
 
 [User guide (RU)](README.txt) · [Build and tests (RU)](BUILD.txt) · [Third-party licenses](assets/licenses)
