@@ -2,7 +2,6 @@ use crate::jobs::Control;
 use reqwest::blocking::Client;
 use ring::signature::{UnparsedPublicKey, ECDSA_P256_SHA256_FIXED};
 use semver::Version;
-use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
     env, fs,
@@ -27,19 +26,6 @@ const DISK: &str =
     "Не удалось установить обновление. Проверьте доступ к папке Sona и свободное место.";
 type Result<T> = std::result::Result<T, &'static str>;
 
-#[derive(Deserialize)]
-struct Release {
-    tag_name: String,
-    prerelease: bool,
-    draft: bool,
-    assets: Vec<Asset>,
-}
-#[derive(Deserialize)]
-struct Asset {
-    name: String,
-    size: u64,
-}
-
 fn client() -> Result<Client> {
     Client::builder()
         .user_agent(concat!("Sona/", env!("CARGO_PKG_VERSION")))
@@ -50,11 +36,10 @@ fn client() -> Result<Client> {
         .map_err(|_| CHECK)
 }
 
-fn candidate(release: Release, current: &str) -> Result<Option<(String, u64)>> {
-    if release.draft || release.prerelease {
-        return Ok(None);
-    }
-    let Some(tag) = release.tag_name.strip_prefix('v') else {
+fn candidate(url: &str, current: &str) -> Result<Option<String>> {
+    let path = format!("https://github.com/{REPO}/releases/tag/");
+    let tag = url.strip_prefix(&path).ok_or(CHECK)?;
+    let Some(tag) = tag.strip_prefix('v') else {
         return Ok(None);
     };
     let Ok(v) = Version::parse(tag) else {
@@ -66,28 +51,42 @@ fn candidate(release: Release, current: &str) -> Result<Option<(String, u64)>> {
     {
         return Ok(None);
     }
-    let size = |name| {
-        release
-            .assets
-            .iter()
-            .find(|a| a.name == name)
-            .map_or(0, |a| a.size)
-    };
-    if size(SIGNATURE) != 64 || !(1..=LIMIT).contains(&size(ZIP)) {
-        return Err(INVALID);
-    }
-    Ok(Some((v.to_string(), size(ZIP))))
+    Ok(Some(v.to_string()))
 }
-fn latest(client: &Client) -> Result<Option<(String, u64)>> {
-    let resp = client
-        .get(format!(
-            "https://api.github.com/repos/{REPO}/releases/latest"
-        ))
+
+fn asset_url(version: &str, name: &str) -> String {
+    format!("https://github.com/{REPO}/releases/download/v{version}/{name}")
+}
+
+fn asset_size(client: &Client, version: &str, name: &str) -> Result<u64> {
+    let response = client
+        .head(asset_url(version, name))
         .send()
         .and_then(|r| r.error_for_status())
         .map_err(|_| CHECK)?;
-    let release = serde_json::from_reader(resp.take(1024 * 1024)).map_err(|_| CHECK)?;
-    candidate(release, CURRENT)
+    response
+        .headers()
+        .get(reqwest::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok()?.parse().ok())
+        .ok_or(CHECK)
+}
+
+// GitHub redirects the public latest link to the current stable tag. No API
+// quota or account is required, even when many PCs share one IP address.
+fn latest(client: &Client) -> Result<Option<(String, u64)>> {
+    let response = client
+        .head(format!("https://github.com/{REPO}/releases/latest"))
+        .send()
+        .and_then(|r| r.error_for_status())
+        .map_err(|_| CHECK)?;
+    let Some(version) = candidate(response.url().as_str(), CURRENT)? else {
+        return Ok(None);
+    };
+    let size = asset_size(client, &version, ZIP)?;
+    if !(1..=LIMIT).contains(&size) || asset_size(client, &version, SIGNATURE)? != 64 {
+        return Err(INVALID);
+    }
+    Ok(Some((version, size)))
 }
 
 #[tauri::command]
@@ -110,9 +109,7 @@ fn fetch(
     mut progress: impl FnMut(u64),
 ) -> Result<Vec<u8>> {
     let mut response = client
-        .get(format!(
-            "https://github.com/{REPO}/releases/download/v{version}/{name}"
-        ))
+        .get(asset_url(version, name))
         .send()
         .and_then(|r| r.error_for_status())
         .map_err(|_| DOWNLOAD)?;
@@ -368,44 +365,27 @@ pub fn after_restart() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn sample(tag: &str) -> Release {
-        Release {
-            tag_name: tag.into(),
-            prerelease: false,
-            draft: false,
-            assets: vec![
-                Asset {
-                    name: ZIP.into(),
-                    size: 120,
-                },
-                Asset {
-                    name: SIGNATURE.into(),
-                    size: 64,
-                },
-            ],
-        }
-    }
     #[test]
     fn stable_upgrades_only() {
+        let url = |tag: &str| format!("https://github.com/{REPO}/releases/tag/{tag}");
         for tag in [
             "v1.7.9",
             "v1.8.0",
             "v1.9.0-beta.1",
             "models-v1",
             "v2.0.0+build",
+            "v2.0.0/extra",
         ] {
-            assert_eq!(candidate(sample(tag), "1.8.0").unwrap(), None);
+            assert_eq!(candidate(&url(tag), "1.8.0").unwrap(), None);
         }
         assert_eq!(
-            candidate(sample("v1.10.0"), "1.9.0").unwrap().unwrap().0,
+            candidate(&url("v1.10.0"), "1.9.0").unwrap().unwrap(),
             "1.10.0"
         );
-        let mut r = sample("v1.9.0");
-        r.assets.pop();
-        assert_eq!(candidate(r, "1.8.0"), Err(INVALID));
-        let mut r = sample("v1.9.0");
-        r.draft = true;
-        assert_eq!(candidate(r, "1.8.0").unwrap(), None);
+        assert_eq!(
+            candidate("https://example.com/releases/tag/v1.9.0", "1.8.0"),
+            Err(CHECK)
+        );
     }
     #[test]
     fn invalid_packages() {
