@@ -1,0 +1,48 @@
+{
+  "repo": "github.com/fresh-milkshake/sona",
+  "tag": "models-v1",
+  "tiny": [
+    {
+      "name": "main.tzf",
+      "size": 38257705,
+      "sha256": "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69"
+    },
+    {
+      "name": "silero_vad.onnx",
+      "size": 2204103,
+      "sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
+    }
+  ],
+  "giga": [
+    {
+      "name": "gigaam_v4.onnx",
+      "size": 44615,
+      "sha256": "934bbf2634efb89930cc62abbf5f99fee133d87e58dad623e2ac6b600f04f749"
+    },
+    {
+      "name": "v4_rnnt_e2e_decoder.int8.onnx",
+      "size": 2156695,
+      "sha256": "8a2c5bda3f593e74edca88a63fc1fc29925a78f37ca31ec4a1183ba6449d6612"
+    },
+    {
+      "name": "v4_rnnt_e2e_joint.int8.onnx",
+      "size": 704031,
+      "sha256": "b8a9206d22d64530a1ec8171f5a346da40da12f7af5d3a02d49c6fd0e4b19d03"
+    },
+    {
+      "name": "v4_rnnt_e2e_vocab.txt",
+      "size": 9982,
+      "sha256": "4af4f59269ff664ea6a55838b12fa0cb5e07bd5e019202b4d38b3fbc9275e923"
+    },
+    {
+      "name": "v4_rnnt_encoder.int8.onnx",
+      "size": 249687548,
+      "sha256": "2709bd3955d33d3f966e2ede092f957bf629010f48fbc120e3773343d8c7f922"
+    }
+  ],
+  "runtime": {
+    "name": "onnxruntime.dll",
+    "size": 22668640,
+    "sha256": "443c0065fcdba17618ddef05050308f4b471893c5c7da0337d6957c9073ad8a7"
+  }
+}
