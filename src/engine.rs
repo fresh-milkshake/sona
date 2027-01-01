@@ -195,6 +195,9 @@ impl Engine {
         profile: &Profile,
     ) -> Result<Decoder<'a>> {
         let (profile, hints, primary) = session_names(dict, profile);
+        // TinyASR shares its weights across languages. Select the language for
+        // this job, including any second pass over an uncertain name.
+        let language = profile.speech_language.code();
         let ctx = [(primary.as_str(), 4.0), (dict.hints.as_str(), 2.0)];
         let mut verifier = None;
         let inner = match (self, live) {
@@ -202,7 +205,7 @@ impl Engine {
                 let clock = Instant::now();
                 let mut s = tinyasr::Session::new(
                     m,
-                    "ru",
+                    language,
                     tinyasr::Options {
                         low_cpu: true,
                         beam: 4,
@@ -216,7 +219,7 @@ impl Engine {
                 Inner::Live(Box::new(s))
             }
             (Engine::Tiny(m), false) => {
-                let mut f = tinyasr::Transcription::new(m, "ru", 4).map_err(|e| anyhow!(e))?;
+                let mut f = tinyasr::Transcription::new(m, language, 4).map_err(|e| anyhow!(e))?;
                 f.set_context(&ctx, 1.3);
                 verifier = Some(&**m);
                 Inner::File(Box::new(f))
@@ -233,6 +236,7 @@ impl Engine {
             context: Context::new(&profile),
             recent: Recent {
                 model: verifier,
+                language,
                 pcm: vec![],
                 origin: 0,
             },
@@ -254,6 +258,7 @@ pub struct Decoder<'a> {
 // recognizers share their loaded weights with the verifier.
 struct Recent<'a> {
     model: Option<&'a Models>,
+    language: &'static str,
     pcm: Vec<f32>,
     origin: usize,
 }
@@ -292,7 +297,7 @@ impl Recent<'_> {
             if clip.len() < RATE / 5 {
                 return None;
             }
-            let mut check = tinyasr::Transcription::new(self.model?, "ru", 4).ok()?;
+            let mut check = tinyasr::Transcription::new(self.model?, self.language, 4).ok()?;
             if !name.is_empty() {
                 check.set_context_phrases(&[name], 1.3);
             }
@@ -368,6 +373,18 @@ impl Decoder<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn speech_language_is_optional_and_independent_of_correction() {
+        let d = Dictionary::new("", false).unwrap();
+        let old: Profile = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.speech_language.code(), "ru");
+        let english: Profile =
+            serde_json::from_str(r#"{"speechLanguage":"en","enabled":false}"#).unwrap();
+        let (profile, _, _) = session_names(&d, &english);
+        assert_eq!(profile.speech_language.code(), "en");
+        assert!(serde_json::from_str::<Profile>(r#"{"speechLanguage":"auto"}"#).is_err());
+    }
+
     #[test]
     fn bounded_and_local() {
         let d = Dictionary::new("Marlo", false).unwrap();

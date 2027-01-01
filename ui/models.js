@@ -1,9 +1,26 @@
 'use strict';
 const menu=$('#models');
-const descriptions={tiny:'Диктовка и названия',giga:'Связная русская речь'};
+const descriptions={tiny:'Русский и английский',giga:'Связная русская речь'};
 let inventory={}, transfer=null;
 const ready=()=>!!inventory[cfg.model]?.installed;
 const sizeLabel=bytes=>Math.round(bytes/1048576)+tr(' МиБ');
+
+function speechLanguage(){
+  return cfg.model==='tiny'&&cfg.speechLanguage==='en'?'en':'ru';
+}
+function renderSpeech(){
+  const quick=$('#speechQuick');
+  quick.hidden=!ready()||cfg.model!=='tiny'||!!transfer||!prefs.hidden||busy;
+  const en=speechLanguage()==='en';
+  quick.textContent=en?'EN':'RU';
+  quick.ariaLabel=quick.dataset.tip=en?tr('Речь на английском · переключить на русский'):tr('Речь на русском · переключить на английский');
+}
+$('#speechQuick').onclick=()=>{
+  if(busy||dialog||transfer||!prefs.hidden||cfg.model!=='tiny')return;
+  hideTip();closeModels();closeDevice();
+  cfg.speechLanguage=speechLanguage()==='en'?'ru':'en';
+  persist();renderSpeech();
+};
 
 function closeModels(){
   menu.hidden=true;
@@ -38,6 +55,7 @@ function renderSetup(){
 
 function renderModels(){
   $('#model span').textContent=ready()?names[cfg.model]:tr('Модели');
+  renderSpeech();
   menu.replaceChildren();
   for(const [id,info] of Object.entries(inventory)){
     const row=el('div','modelRow');

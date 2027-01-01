@@ -1,5 +1,5 @@
 {
-  "productName": "Sona", "version":"1.8.1", "identifier":"local.sona.dictation",
+  "productName": "Sona", "version":"1.9.0", "identifier":"local.sona.dictation",
   "build":{"frontendDist":"ui"},
   "app":{
    "withGlobalTauri":true,

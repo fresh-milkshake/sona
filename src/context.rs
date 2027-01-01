@@ -24,9 +24,27 @@ pub struct Change {
     pub cues: Vec<String>,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SpeechLanguage {
+    #[default]
+    Ru,
+    En,
+}
+
+impl SpeechLanguage {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Ru => "ru",
+            Self::En => "en",
+        }
+    }
+}
+
 #[derive(Deserialize, Debug, Clone)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Profile {
+    pub speech_language: SpeechLanguage,
     pub enabled: bool,
     pub window_title: bool,
     pub learned: Vec<Change>,
@@ -40,6 +58,7 @@ pub struct Profile {
 impl Default for Profile {
     fn default() -> Self {
         Self {
+            speech_language: SpeechLanguage::Ru,
             enabled: true,
             window_title: false,
             learned: vec![],

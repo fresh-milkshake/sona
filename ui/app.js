@@ -8,7 +8,7 @@ function icon(el,id){
 $$('[data-icon]').forEach(x=>icon(x,x.dataset.icon));
 $$('button[data-tip]').forEach(x=>x.setAttribute('aria-label',x.dataset.tip));
 const panel=$('#panel'), studio=$('#studio'), prefs=$('#prefs'), editor=$('#editor'), preview=$('#preview'), wave=$('#wave');
-let cfg={language:'ru',autoUpdates:true,model:'tiny',threads:2,fileThreads:4,standard:true,custom:'',device:'',auto:false,pinned:false,theme:"iris",keys:{},correction:true,learning:true,windowTitle:false,sourceApps:false,sourceWindows:false,sourceTabs:false,sourceCaret:false,learned:[]};
+let cfg={language:'ru',speechLanguage:'ru',autoUpdates:true,model:'tiny',threads:2,fileThreads:4,standard:true,custom:'',device:'',auto:false,pinned:false,theme:"iris",keys:{},correction:true,learning:true,windowTitle:false,sourceApps:false,sourceWindows:false,sourceTabs:false,sourceCaret:false,learned:[]};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('sona-v1')||'{}'))}catch{}
 if(!localStorage.getItem('sona-v1')&&navigator.language.toLowerCase().startsWith('en'))cfg.language='en';
 useLanguage(cfg.language);
@@ -72,6 +72,7 @@ function setMode(m){
   $('#initial').hidden=m!=='idle';$('#live').hidden=m!=='live';$('#processing').hidden=m!=='file';$('#result').hidden=m!=='result';
   $('.paper').hidden=m==='idle';preview.hidden=m==='result';editor.hidden=m!=='result';
   $('#settings').disabled=busy;$('#model').disabled=busy||!prefs.hidden;
+  renderSpeech();
   $('#hide').dataset.tip=m==='live'?tr('Завершить запись и скрыть в трей'):tr('Скрыть в трей');
   $('#hide').setAttribute('aria-label',$('#hide').dataset.tip);
   panel.classList.toggle('paused',paused);
@@ -159,7 +160,7 @@ async function start(file=null,hold=null){
   const job={model,threads:file?cfg.fileThreads:threads,custom,standard,device,file,
     sources:{apps:cfg.correction&&cfg.sourceApps,windows:cfg.correction&&cfg.sourceWindows,
       tabs:cfg.correction&&cfg.sourceTabs,caret:cfg.correction&&cfg.sourceCaret&&!!hold?.external},
-    profile:{enabled:cfg.correction,windowTitle:cfg.correction&&cfg.windowTitle&&!!hold?.external,
+    profile:{speechLanguage:speechLanguage(),enabled:cfg.correction,windowTitle:cfg.correction&&cfg.windowTitle&&!!hold?.external,
       learned:cfg.correction?cfg.learned:[]}};
   try{
     if(hold){

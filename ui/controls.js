@@ -27,6 +27,10 @@ $$('.tabs button').forEach((b,n)=>{b.onclick=()=>tab(n);b.setAttribute('aria-con
 $$('#threads button').forEach((b,n)=>b.onclick=()=>threads(n+1));
 $$('#fileThreads button').forEach((b,n)=>b.onclick=()=>{draft.fileThreads=n+1;slide($('#fileThreads'),n)});
 $$('#themes button').forEach(b=>b.onclick=()=>{draft.theme=b.dataset.theme;skin(draft.theme)});
+$$('#speechLanguages button').forEach((b,n)=>b.onclick=()=>{
+  draft.speechLanguage=b.dataset.speech;
+  slide($('#speechLanguages'),n);
+});
 function setSwitch(b,v){b.setAttribute('aria-checked',String(v))}
 $$('.switch').forEach(b=>b.onclick=()=>setSwitch(b,b.getAttribute('aria-checked')!=='true'));
 $$('.slider').forEach(group=>group.onkeydown=e=>{
@@ -42,16 +46,20 @@ function settings(show){
   prefs.hidden=!show;studio.hidden=show;$('#settings').classList.toggle('on',show);$('#model').disabled=show;
   if(show){
     learnEdits();
-    draft={language:cfg.language,theme:cfg.theme,device:cfg.device,keys:{...cfg.keys},fileThreads:cfg.fileThreads,learned:cfg.learned.slice()};
+    draft={language:cfg.language,speechLanguage:cfg.speechLanguage,theme:cfg.theme,device:cfg.device,keys:{...cfg.keys},fileThreads:cfg.fileThreads,learned:cfg.learned.slice()};
     slide($('#fileThreads'),cfg.fileThreads-1);
     loadMemory();
     setSwitch($('#autoUpdates'),cfg.autoUpdates);
     slide($('#languages'),language==='en'?1:0);
+    $('#speechLanguages').hidden=cfg.model==='giga';
+    $('#gigaLanguage').hidden=cfg.model!=='giga';
+    slide($('#speechLanguages'),speechLanguage()==='en'?1:0);
     renderUpdates();
     if(availableVersion)currentTab=4;
     tab(currentTab);threads(cfg.threads);skin(cfg.theme);setSwitch($('#auto'),cfg.auto);setSwitch($('#standard'),cfg.standard);
     $('#custom').value=cfg.custom;renderKeys();deviceLabel();
   }else{if(language!==cfg.language)previewLanguage(cfg.language);skin(cfg.theme);$('#settings').focus({preventScroll:true})}
+  renderSpeech();
   resize();
 }
 $('#settings').onclick=()=>settings(prefs.hidden);$('#back').onclick=()=>settings(false);

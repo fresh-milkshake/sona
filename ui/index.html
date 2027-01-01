@@ -10,6 +10,7 @@
  <div class="brand" data-drag><i data-icon="logo"></i>Sona</div>
 
  <button id="model" aria-haspopup="menu" aria-expanded="false" data-tip="Модель распознавания"><span>Модели</span><i data-icon="chevron-down"></i></button>
+ <button id="speechQuick" hidden></button>
  <div class="space" data-drag></div>
  <button class="tool" id="mini" data-tip="Мини-панель" hidden><i data-icon="minimize-2"></i></button><button class="tool" id="pin" data-tip="Поверх других окон"><i data-icon="pin"></i></button>
  <button class="tool" id="settings" data-tip="Настройки и словарь"><i data-icon="settings"></i></button>
@@ -103,7 +104,13 @@
      <button data-language="ru">Русский</button><button data-language="en">English</button>
     </div>
    </div>
-   <small>Язык распознавания — русский.</small>
+   <div class="row languageLine">
+    <span id="speechLabel">Язык речи</span>
+    <div id="speechLanguages" class="slider" role="group" aria-labelledby="speechLabel">
+     <button data-speech="ru">Русский</button><button data-speech="en">English</button>
+    </div>
+    <small id="gigaLanguage" hidden>GigaAM v4 · русский</small>
+   </div>
    <div class="updateTitle"><span>Обновления</span><span id="appVersion"></span></div>
    <button class="row switch" id="autoUpdates" role="switch">Автоматически проверять обновления</button>
    <div id="updateStatus" role="status"></div>
