@@ -63,6 +63,7 @@ impl Giga {
         origin: usize,
         mut timing: Option<&mut Vec<Mark>>,
         hints: &hints::Hints,
+        preferred: Script,
     ) -> Result<String> {
         if pcm.len() < 1600 {
             return Ok(String::new());
@@ -129,6 +130,7 @@ impl Giga {
                     break;
                 }
                 // Blanks neither advance the spelling nor acquire a bonus.
+                let id = preferred.choose(id, &self.vocab, &scores, out.is_empty());
                 let id = hints.choose(&mut prefix, &self.vocab, &scores, id, out.is_empty());
                 next = Some(id as i64);
                 if let Some(marks) = timing.as_mut() {
@@ -147,16 +149,65 @@ impl Giga {
     }
 }
 
+// v4 has a shared RU/EN output head and no language input. Only break
+// near-ties at word starts. Never suppress names or change blank emissions.
+#[derive(Clone, Copy, PartialEq, Default)]
+enum Script {
+    Latin,
+    Cyrillic,
+    #[default]
+    Neutral,
+}
+
+impl Script {
+    fn of(piece: &str) -> Self {
+        match piece.trim_start().chars().next() {
+            Some('A'..='Z' | 'a'..='z') => Self::Latin,
+            Some('А'..='я' | 'ё' | 'Ё') => Self::Cyrillic,
+            _ => Self::Neutral,
+        }
+    }
+
+    fn choose(self, raw: usize, vocab: &[String], scores: &[f32], first: bool) -> usize {
+        let boundary = vocab[raw].starts_with(' ');
+        if self == Self::Neutral || (!boundary && !first) {
+            return raw;
+        }
+        let script = Self::of(&vocab[raw]);
+        if script == Self::Neutral || script == self {
+            return raw;
+        }
+        let mut best = raw;
+        let mut high = scores[raw] - 0.25;
+        for (i, &score) in scores.iter().enumerate() {
+            if score > high && vocab[i].starts_with(' ') == boundary && Self::of(&vocab[i]) == self
+            {
+                best = i;
+                high = score;
+            }
+        }
+        best
+    }
+}
+
 // Rolling 10 ms energy windows. Never recompute stable text, only the open phrase.
 #[derive(Default)]
 pub struct Phrases {
     hints: hints::Hints,
+    preferred: Script,
     buf: Vec<f32>,
     energy: Vec<f32>,
     last_preview: usize,
     origin: usize,
 }
 impl Phrases {
+    pub fn set_language(&mut self, language: &str) {
+        self.preferred = match language {
+            "ru" => Script::Cyrillic,
+            "en" => Script::Latin,
+            _ => Script::Neutral,
+        };
+    }
     pub fn set_hints(&mut self, net: &Giga, phrases: &[String]) {
         self.hints = hints::Hints::compile(&net.vocab, phrases.iter().map(String::as_str));
     }
@@ -268,6 +319,7 @@ impl Phrases {
                     offset,
                     (final_piece && context.enabled()).then_some(&mut marks),
                     &self.hints,
+                    self.preferred,
                 )?;
                 if final_piece {
                     text = context.refine(text, &marks, |b, e, name| {
@@ -276,7 +328,7 @@ impl Phrases {
                         // Only the proposed spelling may affect the check. An
                         // empty name explicitly requests a neutral second pass.
                         let check = hints::Hints::compile(&net.vocab, [name]);
-                        net.decode(slice, 0, None, &check).ok()
+                        net.decode(slice, 0, None, &check, self.preferred).ok()
                     });
                 }
                 emit(text, final_piece);
@@ -298,6 +350,20 @@ impl Phrases {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn script_preference_only_breaks_close_word_start_ties() {
+        let vocab = [" на", " na", "na", ".", "<blk>"].map(str::to_string);
+        let scores = [2.0, 1.9, 1.98, 1.0, 1.0];
+        assert_eq!(Script::Latin.choose(0, &vocab, &scores, false), 1);
+        assert_eq!(Script::Cyrillic.choose(0, &vocab, &scores, false), 0);
+        assert_eq!(Script::Cyrillic.choose(2, &vocab, &scores, false), 2);
+        assert_eq!(Script::Latin.choose(4, &vocab, &scores, false), 4);
+        assert_eq!(Script::Cyrillic.choose(3, &vocab, &scores, false), 3);
+        assert_eq!(
+            Script::Latin.choose(0, &vocab, &[2., 1., 1., 0., 0.], false),
+            0
+        );
+    }
     #[test]
     fn packet_and_cut_invariance() {
         let mut p = Phrases::default();

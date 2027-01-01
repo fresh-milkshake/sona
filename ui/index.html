@@ -2,7 +2,7 @@
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sona</title><link href="style.css" rel="stylesheet">
-<script defer src="i18n.js"></script><script defer src="icons.js"></script><script defer src="app.js"></script><script defer src="motion.js"></script><script defer src="models.js"></script><script defer src="controls.js"></script><script defer src="memory.js"></script><script defer src="files.js"></script><script defer src="updates.js"></script>
+<script defer src="i18n.js"></script><script defer src="icons.js"></script><script defer src="app.js"></script><script defer src="motion.js"></script><script defer src="models.js"></script><script defer src="controls.js"></script><script defer src="memory.js"></script><script defer src="files.js"></script><script defer src="speech.js"></script><script defer src="updates.js"></script>
 </head>
 <body>
 <main id="panel" data-mode="idle">
@@ -10,7 +10,7 @@
  <div class="brand" data-drag><i data-icon="logo"></i>Sona</div>
 
  <button id="model" aria-haspopup="menu" aria-expanded="false" data-tip="Модель распознавания"><span>Модели</span><i data-icon="chevron-down"></i></button>
- <button id="speechQuick" hidden></button>
+ <button id="speechQuick" hidden aria-expanded="false" aria-haspopup="listbox" aria-controls="speechList"><span></span><i data-icon="chevron-down"></i></button>
  <div class="space" data-drag></div>
  <button class="tool" id="mini" data-tip="Мини-панель" hidden><i data-icon="minimize-2"></i></button><button class="tool" id="pin" data-tip="Поверх других окон"><i data-icon="pin"></i></button>
  <button class="tool" id="settings" data-tip="Настройки и словарь"><i data-icon="settings"></i></button>
@@ -106,10 +106,7 @@
    </div>
    <div class="row languageLine">
     <span id="speechLabel">Язык речи</span>
-    <div id="speechLanguages" class="slider" role="group" aria-labelledby="speechLabel">
-     <button data-speech="ru">Русский</button><button data-speech="en">English</button>
-    </div>
-    <small id="gigaLanguage" hidden>GigaAM v4 · русский</small>
+    <button id="speechField" aria-expanded="false" aria-haspopup="listbox" aria-controls="speechList" aria-labelledby="speechLabel speechName"><span id="speechName"></span><i data-icon="chevron-down"></i></button>
    </div>
    <div class="updateTitle"><span>Обновления</span><span id="appVersion"></span></div>
    <button class="row switch" id="autoUpdates" role="switch">Автоматически проверять обновления</button>
@@ -126,14 +123,13 @@
  <div class="actions"><button class="secondary" id="fileBack">Отмена</button><button id="fileAccept" class="primary">Открыть</button></div>
 </section>
 <div id="devices" class="popup" role="listbox" aria-label="Микрофоны" hidden></div>
-<div id="tooltip" role="tooltip" hidden></div>
-<div id="trayMenu" hidden>
-  <div class="trayTitle" data-drag><i data-icon="logo"></i>Sona<span class="space"></span><button class="tool" id="dismissTray" aria-label="Закрыть меню"><i data-icon="x"></i></button></div>
-  <button id="trayOpen"><i data-icon="audio-lines"></i>Показать панель</button>
-  <button id="trayRecord"><i data-icon="mic"></i><span>Начать диктовку</span></button>
-  <button id="trayFile"><i data-icon="file-up"></i>Открыть файл</button>
-  <button id="trayExit"><i data-icon="power"></i>Выйти из Sona</button>
+<div id="speechPopup" class="popup" hidden>
+ <div id="speechFind"><i data-icon="search"></i><input id="speechQuery" role="combobox" aria-label="Поиск языка" aria-autocomplete="list" aria-expanded="false" aria-controls="speechList" placeholder="Поиск языка" autocomplete="off" spellcheck="false"></div>
+ <div id="speechList" role="listbox" aria-label="Язык речи"><div id="speechPins"></div><div id="speechRows"></div></div>
+ <button id="moreSpeech"><i data-icon="download"></i>Ещё языки</button>
+ <button id="packProgress" hidden><span></span><i data-icon="x"></i></button>
 </div>
+<div id="tooltip" role="tooltip" hidden></div>
 <div id="confirm" hidden><div class="question"><span></span><div class="actions"><button id="no" class="secondary">Отмена</button><button id="yes" class="primary"></button></div></div></div>
 <div id="models" class="popup" role="menu" aria-label="Модели распознавания" hidden></div>
 <div id="drop" hidden><i data-icon="file-up"></i>Отпустите файл для расшифровки</div>

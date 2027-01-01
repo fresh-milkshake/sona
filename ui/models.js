@@ -1,26 +1,9 @@
 'use strict';
 const menu=$('#models');
-const descriptions={tiny:'Русский и английский',giga:'Связная русская речь'};
+const descriptions={tiny:'Английский, русский, украинский',giga:'Английский и русский'};
 let inventory={}, transfer=null;
 const ready=()=>!!inventory[cfg.model]?.installed;
 const sizeLabel=bytes=>Math.round(bytes/1048576)+tr(' МиБ');
-
-function speechLanguage(){
-  return cfg.model==='tiny'&&cfg.speechLanguage==='en'?'en':'ru';
-}
-function renderSpeech(){
-  const quick=$('#speechQuick');
-  quick.hidden=!ready()||cfg.model!=='tiny'||!!transfer||!prefs.hidden||busy;
-  const en=speechLanguage()==='en';
-  quick.textContent=en?'EN':'RU';
-  quick.ariaLabel=quick.dataset.tip=en?tr('Речь на английском · переключить на русский'):tr('Речь на русском · переключить на английский');
-}
-$('#speechQuick').onclick=()=>{
-  if(busy||dialog||transfer||!prefs.hidden||cfg.model!=='tiny')return;
-  hideTip();closeModels();closeDevice();
-  cfg.speechLanguage=speechLanguage()==='en'?'ru':'en';
-  persist();renderSpeech();
-};
 
 function closeModels(){
   menu.hidden=true;
@@ -28,7 +11,8 @@ function closeModels(){
 }
 function openModels(){
   if(busy||dialog||answer||!prefs.hidden)return;
-  closeDevice();hideTip();
+  if(transfer?.pack)return openSpeech($('#speechQuick'));
+  closeSpeech();closeDevice();hideTip();
   menu.hidden=false;
   $('#model').ariaExpanded='true';
   const focus=menu.querySelector('[aria-checked=true]:enabled')||menu.querySelector('button:enabled');
@@ -40,7 +24,7 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#model,#models
 window.addEventListener('blur',closeModels);
 
 function renderSetup(){
-  const show=mode==='idle'&&(!ready()||!!transfer);
+  const show=mode==='idle'&&(!ready()||(!!transfer&&!transfer.pack));
   $('#setup').hidden=!show;
   $('.meter').hidden=show;
   $('#getModel').hidden=!show;
@@ -95,7 +79,8 @@ function renderModels(){
       }
       if(info.installed){
         closeModels();
-        if(!await confirmAction(tr('Удалить ')+names[id]+tr(' и освободить ')+sizeLabel(info.size)+tr('? Настройки и словарь сохранятся.'),tr('Удалить'))){
+        const bytes=info.size+(info.packs||[]).reduce((n,p)=>n+(p.installed?p.size:0),0);
+        if(!await confirmAction(tr('Удалить ')+names[id]+tr(' и освободить ')+sizeLabel(bytes)+tr('? Настройки и словарь сохранятся.'),tr('Удалить'))){
           openModels();return;
         }
       }
@@ -114,6 +99,7 @@ function renderModels(){
 function updateDownload([id,done,total]){
   if(transfer?.id!==id||transfer.cancelling||!total)return;
   const fraction=Math.min(done/total,1);
+  if(transfer.pack){transfer.percent=Math.floor(fraction*100);renderPackProgress();return}
   const label=done===total?tr('Проверка…'):Math.floor(fraction*100)+'%  ·  '+sizeLabel(done)+tr(' из ')+sizeLabel(total);
   $('#setup span').textContent=label;
   const small=menu.querySelector('[data-model='+id+'] small');
@@ -126,6 +112,7 @@ async function refreshModels(preferred){
   inventory={tiny,giga};
   const next=inventory[preferred]?.installed?preferred:ready()?cfg.model:Object.keys(inventory).find(k=>inventory[k].installed);
   if(next&&next!==cfg.model){cfg.model=next;persist()}
+  if(tiny.installed&&!availableSpeech("tiny",cfg.speechLanguage)){cfg.speechLanguage="ru";persist()}
   renderModels();
 }
 
@@ -147,7 +134,6 @@ async function manage(id,remove){
   if(error&&error!=='cancelled'){closeModels();notice(error,true);return}
   if(!error&&!remove)closeModels();
   if(!menu.hidden)openModels();
-  if(!$('#trayMenu').hidden&&!answer)tray(true);
   if(ready()&&!registered)await registerKeys();
   if(!ready()&&registered){await invoke('bind',{combo:''});registered=false;renderHint()}
 }

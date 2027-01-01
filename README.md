@@ -4,7 +4,7 @@
 
 **English** · [Русский](README.ru.md)
 
-Offline dictation and audio transcription in English and Russian for Windows. Hold **Ctrl + Alt + Space** to speak, then release to type at the cursor. Sona runs on the CPU and keeps your audio on your computer.
+Offline dictation and audio transcription for Windows. Hold **Ctrl + Alt + Space** to speak, then release to type at the cursor. Sona runs on the CPU and keeps your audio on your computer.
 
 **[Download for Windows x64 →](https://github.com/fresh-milkshake/sona/releases/latest/download/Sona-Windows-x64.zip)**
 
@@ -22,7 +22,7 @@ Offline dictation and audio transcription in English and Russian for Windows. Ho
 - Dictate into the active text field without switching windows or replacing the clipboard.
 - Drop a recording onto the panel, edit the transcript and save it as a TXT file.
 - Teach Sona how to spell names by correcting them in the editor. Review or forget saved corrections in settings.
-- Install, switch or remove models from the [model menu](docs/screenshots/models-en.png). **TinyASR** (39 MiB) supports both languages. Try **GigaAM v4** (241 MiB) for longer Russian recordings.
+- Install, switch or remove models from the [model menu](docs/screenshots/models-en.png). **TinyASR** (39 MiB) includes English, Russian and Ukrainian. **GigaAM v4** (241 MiB) recognises English and Russian.
 
 ## Installation
 
@@ -30,7 +30,7 @@ Offline dictation and audio transcription in English and Russian for Windows. Ho
 2. Click **Choose a model** and download a model. No GitHub account is required. Once installed, recognition works offline.
 3. For audio files, add [FFmpeg and FFprobe](https://ffmpeg.org/download.html#build-windows) to your `PATH`. Microphone dictation works without them.
 
-For English dictation or files, select **TinyASR** and click **RU** next to its name to switch to **EN**. Russian is the default. **Settings → Sona** lets you choose the interface and speech languages independently. GigaAM v4 uses a single mode. Switching back to TinyASR restores your choice.
+Click the [language code](docs/screenshots/speech-en.png) next to the model to search by name or code. English and Russian stay at the top. TinyASR offers optional downloads under **More languages**. GigaAM uses the selected language to resolve close calls and can still recognise both languages in the same recording. Sona remembers your choice per model. The interface language is separate under **Settings → Sona**.
 
 The Windows build requires an x86-64-v3 CPU and [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 
@@ -47,6 +47,6 @@ Sona checks [GitHub Releases](https://github.com/fresh-milkshake/sona/releases/l
 | `Ctrl + Shift + M` | Toggle the mini panel while recording |
 | `Ctrl + O` / `Ctrl + S` | Open audio / save text |
 
-Change shortcuts under **Settings → Keys**. Hiding the panel keeps Sona running in the system tray.
+Change shortcuts under **Settings → Keys**. Left-click the tray icon to show Sona or right-click for a [quick menu](docs/screenshots/tray-en.png) beside the icon.
 
 [User guide (RU)](README.txt) · [Build and tests (RU)](BUILD.txt) · [Third-party licenses](assets/licenses)

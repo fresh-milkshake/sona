@@ -8,7 +8,7 @@ function closeFiles(){
   resize();
 }
 async function openFiles(save){
-  if(dialog||busy||!prefs.hidden||!$('#trayMenu').hidden)return;
+  if(dialog||busy||!prefs.hidden)return;
   clearTransient();dialog=true;saving=save;selection=null;folder=null;
   browserView.hidden=false;studio.hidden=true;panel.classList.add('browsing');
   $('#model').disabled=$('#settings').disabled=true;

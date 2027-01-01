@@ -19,6 +19,32 @@ struct Asset {
     name: String,
     size: u64,
     sha256: String,
+    #[serde(default)]
+    codes: Vec<String>,
+}
+static PACKS: LazyLock<Vec<Asset>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("packs.json")).unwrap());
+const BASE: &[&str] = &["en", "ru", "uk"];
+const GIGA: &[&str] = &["en", "ru"];
+const LANGUAGE: &str = "Язык недоступен для этой модели";
+
+impl Asset {
+    fn id(&self) -> &str {
+        self.name.strip_suffix(".tzf").expect("pack filename")
+    }
+}
+
+fn language_pack(model: &str, code: &str) -> Result<Option<&'static Asset>> {
+    match model {
+        "giga" if GIGA.contains(&code) => Ok(None),
+        "tiny" if BASE.contains(&code) => Ok(None),
+        "tiny" => PACKS
+            .iter()
+            .find(|p| p.codes.iter().any(|c| c == code))
+            .map(Some)
+            .ok_or(LANGUAGE),
+        _ => Err(LANGUAGE),
+    }
 }
 #[derive(Deserialize)]
 struct Catalog {
@@ -41,7 +67,11 @@ fn assets(model: &str) -> Result<&'static [Asset]> {
     match model {
         "tiny" => Ok(&CATALOG.tiny),
         "giga" => Ok(&CATALOG.giga),
-        _ => Err("Неизвестная модель"),
+        _ => PACKS
+            .iter()
+            .find(|p| p.id() == model)
+            .map(std::slice::from_ref)
+            .ok_or("Неизвестная модель"),
     }
 }
 
@@ -49,6 +79,15 @@ pub struct Store(pub PathBuf);
 
 #[derive(Serialize)]
 pub struct Status {
+    size: u64,
+    installed: bool,
+    languages: &'static [&'static str],
+    packs: Vec<PackStatus>,
+}
+#[derive(Serialize)]
+struct PackStatus {
+    id: &'static str,
+    codes: &'static [String],
     size: u64,
     installed: bool,
 }
@@ -63,7 +102,19 @@ impl Store {
         Ok(Status {
             size: files.iter().map(|f| f.size).sum(),
             installed,
+            languages: if model == "tiny" { BASE } else { GIGA },
+            packs: vec![],
         })
+    }
+
+    pub fn weights(&self, model: &str, code: &str) -> Result<PathBuf> {
+        let pack = language_pack(model, code)?;
+        let base = self.path(model)?;
+        match pack {
+            Some(p) => Ok(self.path(p.id())?.join(&p.name)),
+            None if model == "tiny" => Ok(base.join("main.tzf")),
+            None => Ok(base),
+        }
     }
 
     pub fn path(&self, model: &str) -> Result<PathBuf> {
@@ -109,7 +160,7 @@ impl Store {
             .user_agent(concat!("Sona/", env!("CARGO_PKG_VERSION")))
             .https_only(true)
             .connect_timeout(Duration::from_secs(12))
-            .timeout(Duration::from_secs(35))
+            .timeout(Duration::from_secs(180))
             .build()
             .map_err(|_| NETWORK)?;
         let mut done = 0;
@@ -194,7 +245,16 @@ fn download(client: &Client, f: &Asset) -> Result<Response> {
 
 #[tauri::command]
 pub fn model_status(store: State<Store>) -> Result<[Status; 2]> {
-    Ok([store.status("tiny")?, store.status("giga")?])
+    let mut tiny = store.status("tiny")?;
+    for p in PACKS.iter() {
+        tiny.packs.push(PackStatus {
+            id: p.id(),
+            codes: &p.codes,
+            size: p.size,
+            installed: store.status(p.id())?.installed,
+        });
+    }
+    Ok([tiny, store.status("giga")?])
 }
 
 struct Guard(Arc<AtomicU8>);
@@ -217,7 +277,15 @@ pub async fn manage_model(app: AppHandle, model: String, remove: bool) -> Result
         let lease = guard;
         let store = app.state::<Store>();
         if remove {
+            if model == "tiny" {
+                for p in PACKS.iter() {
+                    store.remove(p.id())?;
+                }
+            }
             return store.remove(&model);
+        }
+        if model != "tiny" && model != "giga" {
+            store.path("tiny")?;
         }
         if store.status(&model)?.installed {
             return Ok(());
@@ -241,9 +309,29 @@ mod tests {
     use super::*;
     use std::path::Path;
     #[test]
+    fn catalog_is_unique_and_routes_only_supported_languages() {
+        let mut codes = std::collections::HashSet::from(["en", "ru", "uk"]);
+        for p in PACKS.iter() {
+            assert!(p.id().starts_with("tiny-") && !p.name.contains(['/', '\\']));
+            assert_eq!(assets(p.id()).unwrap()[0].name, p.name);
+            for code in &p.codes {
+                assert!(codes.insert(code.as_str()));
+                assert_eq!(language_pack("tiny", code).unwrap().unwrap().name, p.name);
+            }
+        }
+        assert!(codes.len() >= 75);
+        for lang in ["ru", "en"] {
+            assert!(language_pack("giga", lang).unwrap().is_none());
+            assert!(language_pack("tiny", lang).unwrap().is_none());
+        }
+        assert!(language_pack("giga", "uk").is_err());
+        assert!(language_pack("tiny", "../../").is_err());
+    }
+    #[test]
     fn rejects_bad_files_and_cancellation() {
         let mut f = Asset {
             name: "sample".into(),
+            codes: vec![],
             size: 3,
             sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into(),
         };
@@ -279,6 +367,46 @@ mod tests {
         assert!(tmp.path().join("tiny/notes.txt").exists());
         assert!(!tmp.path().join("tiny/main.tzf").exists());
     }
+    #[test]
+    #[ignore = "Downloads the TinyASR base and one shared language pack from GitHub"]
+    fn language_pack_roundtrip() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Store(tmp.path().to_owned());
+        let flag = AtomicU8::new(INSTALLING);
+        store.install("tiny", &flag, |_, _| {}).unwrap();
+        let base = store.path("tiny").unwrap();
+        let weights = store.weights("tiny", "ru").unwrap();
+        assert_eq!(store.weights("tiny", "uk").unwrap(), weights);
+        let mut engine = crate::engine::Engine::tiny(&weights, &base, 2).unwrap();
+        let dict = crate::engine::Dictionary::new("", true).unwrap();
+        for &code in BASE {
+            let p = crate::context::Profile {
+                speech_language: code.into(),
+                ..Default::default()
+            };
+            for live in [true, false] {
+                engine.configured(&dict, live, &p).unwrap();
+            }
+        }
+        assert!(store.weights("tiny", "de").is_err());
+        store.install("tiny-fr-de", &flag, |_, _| {}).unwrap();
+        let extra = store.weights("tiny", "fr").unwrap();
+        assert_eq!(extra, store.weights("tiny", "de").unwrap());
+        let mut engine = crate::engine::Engine::tiny(&extra, &base, 2).unwrap();
+        for code in ["fr", "de"] {
+            let p = crate::context::Profile {
+                speech_language: code.into(),
+                ..Default::default()
+            };
+            engine.configured(&dict, true, &p).unwrap();
+            engine.configured(&dict, false, &p).unwrap();
+        }
+        drop(engine);
+        store.remove("tiny-fr-de").unwrap();
+        assert!(store.weights("tiny", "fr").is_err());
+        assert_eq!(store.weights("tiny", "en").unwrap(), weights);
+    }
+
     #[test]
     #[ignore = "Downloads both packages from the public GitHub release"]
     fn github_roundtrip() {

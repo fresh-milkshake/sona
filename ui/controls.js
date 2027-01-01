@@ -27,10 +27,6 @@ $$('.tabs button').forEach((b,n)=>{b.onclick=()=>tab(n);b.setAttribute('aria-con
 $$('#threads button').forEach((b,n)=>b.onclick=()=>threads(n+1));
 $$('#fileThreads button').forEach((b,n)=>b.onclick=()=>{draft.fileThreads=n+1;slide($('#fileThreads'),n)});
 $$('#themes button').forEach(b=>b.onclick=()=>{draft.theme=b.dataset.theme;skin(draft.theme)});
-$$('#speechLanguages button').forEach((b,n)=>b.onclick=()=>{
-  draft.speechLanguage=b.dataset.speech;
-  slide($('#speechLanguages'),n);
-});
 function setSwitch(b,v){b.setAttribute('aria-checked',String(v))}
 $$('.switch').forEach(b=>b.onclick=()=>setSwitch(b,b.getAttribute('aria-checked')!=='true'));
 $$('.slider').forEach(group=>group.onkeydown=e=>{
@@ -46,14 +42,11 @@ function settings(show){
   prefs.hidden=!show;studio.hidden=show;$('#settings').classList.toggle('on',show);$('#model').disabled=show;
   if(show){
     learnEdits();
-    draft={language:cfg.language,speechLanguage:cfg.speechLanguage,theme:cfg.theme,device:cfg.device,keys:{...cfg.keys},fileThreads:cfg.fileThreads,learned:cfg.learned.slice()};
+    draft={language:cfg.language,speechLanguage:cfg.speechLanguage,gigaLanguage:cfg.gigaLanguage,theme:cfg.theme,device:cfg.device,keys:{...cfg.keys},fileThreads:cfg.fileThreads,learned:cfg.learned.slice()};
     slide($('#fileThreads'),cfg.fileThreads-1);
     loadMemory();
     setSwitch($('#autoUpdates'),cfg.autoUpdates);
     slide($('#languages'),language==='en'?1:0);
-    $('#speechLanguages').hidden=cfg.model==='giga';
-    $('#gigaLanguage').hidden=cfg.model!=='giga';
-    slide($('#speechLanguages'),speechLanguage()==='en'?1:0);
     renderUpdates();
     if(availableVersion)currentTab=4;
     tab(currentTab);threads(cfg.threads);skin(cfg.theme);setSwitch($('#auto'),cfg.auto);setSwitch($('#standard'),cfg.standard);
@@ -208,7 +201,7 @@ document.addEventListener('mousedown',e=>{
   getCurrentWebviewWindow().startDragging().catch(()=>{});
 });
 function clearTransient(){
-  closeDevice();closeModels();stopCapture();hideTip();$('#drop').hidden=true;$('#notice').hidden=true;
+  closeSpeech();closeDevice();closeModels();stopCapture();hideTip();$('#drop').hidden=true;$('#notice').hidden=true;
 }
 function confirmAction(label,action){
   $('#confirm span').textContent=label;$('#yes').textContent=action;
@@ -216,25 +209,28 @@ function confirmAction(label,action){
   return new Promise(resolve=>{answer=ok=>{answer=null;$('#confirm').hidden=true;resolve(ok)}});
 }
 $('#no').onclick=()=>answer?.(false);$('#yes').onclick=()=>answer?.(true);
-function tray(open){
-  if(answer)answer(false);
-  const keepWarning=!open&&!banner.hidden&&banner.classList.contains('error');
-  clearTransient();
-  if(keepWarning)banner.hidden=false;
-  $('#trayMenu').hidden=!open;
-  panel.classList.toggle('tray',open);
-  $('#trayRecord span').textContent=busy&&mode==='live'?tr('Завершить диктовку'):tr('Начать диктовку');
-  $('#trayRecord').disabled=dialog||mode==='file'||!prefs.hidden;
-  $('#trayFile').disabled=busy||dialog||!prefs.hidden||!ready()||!!transfer;
-  if(!busy&&(!ready()||transfer))$('#trayRecord span').textContent=tr('Управление моделями');
-  $('#trayMenu').inert=!open;
-  for(const item of $$('header,#studio,#prefs,#files'))item.inert=open;
-  resize();
+function openTray(point){
+  if(updating)return;
+  const blocked=dialog||!prefs.hidden||!!answer;
+  const action=busy&&mode==='live'?'stop':(!ready()||transfer)?'models':'record';
+  const label={stop:'Завершить диктовку',models:'Управление моделями',record:'Начать диктовку'}[action];
+  const items=[
+    ['open','audio-lines',tr('Показать панель')],
+    [action,action==='stop'?'square':action==='models'?'download':'mic',tr(label),blocked||mode==='file'||finishing||!!transfer?.pack],
+    ['file','file-up',tr('Открыть файл'),blocked||busy||!ready()||!!transfer],
+    ['exit','power',tr('Выйти из Sona'),!!answer]
+  ];
+  return invoke('popup_tray',{menu:{point,items,language,theme:cfg.theme}});
 }
-$('#trayOpen').onclick=$('#dismissTray').onclick=()=>tray(false);
-$('#trayRecord').onclick=()=>{tray(false);toggle()};
-$('#trayFile').onclick=()=>{tray(false);choose()};
-$('#trayExit').onclick=async()=>{
+async function trayAction(action){
+  if(updating)return;
+  if(action!=='exit'||busy||result||transfer||answer)await invoke('present');
+  if(answer||action==='open')return;
+  if(action==='stop'){if(mode==='live')finish();return}
+  if(action==='record'){if(!busy)start();return}
+  if(action==='models'){openModels();return}
+  if(action==='file'){choose();return}
+  if(action!=='exit')return;
   if(transfer){
     if(await confirmAction(tr('Прервать установку модели и выйти из Sona?'),tr('Выйти'))){
       if(!transfer)return invoke('quit');
@@ -253,6 +249,11 @@ document.addEventListener('keydown',e=>{
     else if(e.key==='Tab'){e.preventDefault();(document.activeElement===$('#yes')?$('#no'):$('#yes')).focus()}
     return;
   }
+  if(!$('#speechPopup').hidden){
+    if(e.key==='Escape'){e.preventDefault();closeSpeech(true)}
+    else speechKey(e);
+    return;
+  }
   if(capture){
     e.preventDefault();if(e.repeat)return;
     if(e.key==='Escape'||e.key==='Tab'){stopCapture();return}
@@ -265,11 +266,10 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key==='Escape'){
     e.preventDefault();
-    if(!$('#trayMenu').hidden)tray(false);
-    else if(!$('#devices').hidden){const b=deviceTarget;closeDevice();b?.focus()}
+    if(!$('#devices').hidden){const b=deviceTarget;closeDevice();b?.focus()}
     else if(!$('#models').hidden){closeModels();$('#model').focus()}
     else if(dialog)closeFiles();
-      else if(!prefs.hidden&&currentTab===3&&!$('#contextSources').hidden)sourcesView(false);
+    else if(!prefs.hidden&&currentTab===3&&!$('#contextSources').hidden)sourcesView(false);
     else if(!prefs.hidden)settings(false);
     else if(busy){if(mode==='live')finish()}
     else invoke('hide_panel');
@@ -287,7 +287,7 @@ document.addEventListener('keydown',e=>{
     if(e.key==='Tab'){closeDevice();closeModels()}
   }
   const combo=comboFor(e);
-  if(combo&&prefs.hidden&&!dialog&&$('#trayMenu').hidden){
+  if(combo&&prefs.hidden&&!dialog){
     const action=Object.keys(actions).find(id=>cfg.keys[id]===combo);
     if(action&&action!=='record'){
       e.preventDefault();if(e.repeat)return;

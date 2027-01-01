@@ -137,7 +137,7 @@ impl Control {
         Self { status, tx, mic }
     }
 }
-type Cache = Option<(String, usize, Engine)>;
+type Cache = Option<(PathBuf, usize, Engine)>;
 fn process(
     app: &AppHandle,
     status: &Arc<AtomicU8>,
@@ -145,9 +145,9 @@ fn process(
     mut job: Job,
     mut transcript: Option<&mut String>,
 ) -> Result<f64> {
-    let dir = app
-        .state::<crate::models::Store>()
-        .path(&job.model)
+    let store = app.state::<crate::models::Store>();
+    let weights = store
+        .weights(&job.model, &job.profile.speech_language)
         .map_err(anyhow::Error::msg)?;
     let live = job.file.is_none();
     let pending = crate::sources::begin(job.profile.enabled, job.sources, job.source_target);
@@ -163,12 +163,16 @@ fn process(
     if live {
         let _ = app.emit("capturing", ());
     }
-    if !matches!(cache,Some((id,n,_)) if id==&job.model && *n==job.threads) {
+    if !matches!(cache,Some((path,n,_)) if path==&weights && *n==job.threads) {
         *cache = None;
         let assets = std::env::current_exe()?.parent().unwrap().join("assets");
-        let engine = Engine::load(&dir, &job.model, job.threads, &assets)
-            .context("Не удалось открыть модель. Переустановите её в меню выбора")?;
-        *cache = Some((job.model, job.threads, engine));
+        let engine = if job.model == "tiny" {
+            Engine::tiny(&weights, &store.0.join("tiny"), job.threads)
+        } else {
+            Engine::load(&weights, &job.model, job.threads, &assets)
+        }
+        .context("Не удалось открыть модель. Переустановите её в меню выбора")?;
+        *cache = Some((weights, job.threads, engine));
     }
     if status.load(SeqCst) == CANCEL {
         return Ok(0.);

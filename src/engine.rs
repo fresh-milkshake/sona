@@ -176,14 +176,16 @@ pub enum Engine {
     Giga(Box<Giga>),
 }
 impl Engine {
+    pub fn tiny(weights: &Path, dir: &Path, threads: usize) -> Result<Self> {
+        let mut m =
+            Models::load_file(weights, dir.join("silero_vad.onnx")).map_err(|s| anyhow!(s))?;
+        m.set_threads(threads);
+        Ok(Self::Tiny(Box::new(m)))
+    }
+
     pub fn load(path: &Path, id: &str, threads: usize, runtime: &Path) -> Result<Self> {
         match id {
-            "tiny" => {
-                let mut m = Models::load_file(path.join("main.tzf"), path.join("silero_vad.onnx"))
-                    .map_err(|s| anyhow!(s))?;
-                m.set_threads(threads);
-                Ok(Self::Tiny(Box::new(m)))
-            }
+            "tiny" => Self::tiny(&path.join("main.tzf"), path, threads),
             "giga" => Ok(Self::Giga(Box::new(Giga::load(path, threads, runtime)?))),
             _ => Err(anyhow!("Неизвестная модель")),
         }
@@ -195,9 +197,9 @@ impl Engine {
         profile: &Profile,
     ) -> Result<Decoder<'a>> {
         let (profile, hints, primary) = session_names(dict, profile);
-        // TinyASR shares its weights across languages. Select the language for
+        // A TinyASR pack can serve several languages. Select the language for
         // this job, including any second pass over an uncertain name.
-        let language = profile.speech_language.code();
+        let language = profile.speech_language.as_str();
         let ctx = [(primary.as_str(), 4.0), (dict.hints.as_str(), 2.0)];
         let mut verifier = None;
         let inner = match (self, live) {
@@ -227,6 +229,7 @@ impl Engine {
             (Engine::Giga(net), _) => {
                 let mut phrases = Phrases::default();
                 phrases.set_hints(net, &hints);
+                phrases.set_language(language);
                 Inner::Giga(net, phrases, live)
             }
         };
@@ -236,7 +239,7 @@ impl Engine {
             context: Context::new(&profile),
             recent: Recent {
                 model: verifier,
-                language,
+                language: language.to_owned(),
                 pcm: vec![],
                 origin: 0,
             },
@@ -258,7 +261,7 @@ pub struct Decoder<'a> {
 // recognizers share their loaded weights with the verifier.
 struct Recent<'a> {
     model: Option<&'a Models>,
-    language: &'static str,
+    language: String,
     pcm: Vec<f32>,
     origin: usize,
 }
@@ -297,7 +300,7 @@ impl Recent<'_> {
             if clip.len() < RATE / 5 {
                 return None;
             }
-            let mut check = tinyasr::Transcription::new(self.model?, self.language, 4).ok()?;
+            let mut check = tinyasr::Transcription::new(self.model?, &self.language, 4).ok()?;
             if !name.is_empty() {
                 check.set_context_phrases(&[name], 1.3);
             }
@@ -377,12 +380,11 @@ mod tests {
     fn speech_language_is_optional_and_independent_of_correction() {
         let d = Dictionary::new("", false).unwrap();
         let old: Profile = serde_json::from_str("{}").unwrap();
-        assert_eq!(old.speech_language.code(), "ru");
+        assert_eq!(old.speech_language, "ru");
         let english: Profile =
             serde_json::from_str(r#"{"speechLanguage":"en","enabled":false}"#).unwrap();
         let (profile, _, _) = session_names(&d, &english);
-        assert_eq!(profile.speech_language.code(), "en");
-        assert!(serde_json::from_str::<Profile>(r#"{"speechLanguage":"auto"}"#).is_err());
+        assert_eq!(profile.speech_language, "en");
     }
 
     #[test]

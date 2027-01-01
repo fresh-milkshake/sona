@@ -8,7 +8,7 @@ function icon(el,id){
 $$('[data-icon]').forEach(x=>icon(x,x.dataset.icon));
 $$('button[data-tip]').forEach(x=>x.setAttribute('aria-label',x.dataset.tip));
 const panel=$('#panel'), studio=$('#studio'), prefs=$('#prefs'), editor=$('#editor'), preview=$('#preview'), wave=$('#wave');
-let cfg={language:'ru',speechLanguage:'ru',autoUpdates:true,model:'tiny',threads:2,fileThreads:4,standard:true,custom:'',device:'',auto:false,pinned:false,theme:"iris",keys:{},correction:true,learning:true,windowTitle:false,sourceApps:false,sourceWindows:false,sourceTabs:false,sourceCaret:false,learned:[]};
+let cfg={language:'ru',speechLanguage:'ru',gigaLanguage:'ru',autoUpdates:true,model:'tiny',threads:2,fileThreads:4,standard:true,custom:'',device:'',auto:false,pinned:false,theme:"iris",keys:{},correction:true,learning:true,windowTitle:false,sourceApps:false,sourceWindows:false,sourceTabs:false,sourceCaret:false,learned:[]};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('sona-v1')||'{}'))}catch{}
 if(!localStorage.getItem('sona-v1')&&navigator.language.toLowerCase().startsWith('en'))cfg.language='en';
 useLanguage(cfg.language);
@@ -23,7 +23,7 @@ const basename=s=>s.split(/[\\/]/).pop();
 const banner=$('#notice');
 function notice(message,error=false,title=''){
   clearTimeout(closeTimer);
-  const inline=mode==='idle'&&prefs.hidden&&!dialog&&$('#trayMenu').hidden;
+  const inline=mode==='idle'&&prefs.hidden&&!dialog;
   if(inline)studio.prepend(banner);
   else panel.querySelector('header').after(banner);
   const body=el('div','message');
@@ -94,7 +94,6 @@ function resize(){
   if(floating())return;
   const extra=banner.hidden||banner.classList.contains('inline')?0:banner.offsetHeight+12;
   const height=(prefs.hidden?({idle:236,live:cfg.mini?62:277,file:277,result:336})[mode]:426)+extra;
-  if(!$('#trayMenu').hidden){invoke('resize',{height:248});return}
   if(dialog){invoke('resize',{height:472+extra});return}
   invoke('resize',{height});requestAnimationFrame(draw);
 }
@@ -145,9 +144,10 @@ function pauseStyle(){
 }
 async function start(file=null,hold=null){
   if(dialog||busy||answer||!prefs.hidden)return;
+  if(transfer?.pack){if(!hold?.external)openSpeech($('#speechQuick'));return}
   if(!ready()||transfer){if(!hold?.external)openModels();return}
   learnEdits();
-  closeDevice();closeModels();hideTip();
+  closeSpeech();closeDevice();closeModels();hideTip();
   held=hold;
   $('#notice').hidden=true;busy=true;paused=finishing=havePreview=false;lastFile=file;
   resetMotion();
@@ -170,7 +170,7 @@ async function start(file=null,hold=null){
   }
   catch(e){restore();await refreshModels();notice(e,true)}
 }
-function choose(){if(!ready()||transfer)openModels();else openFiles(false)}
+function choose(){if(transfer?.pack)openSpeech($('#speechQuick'));else if(!ready()||transfer)openModels();else openFiles(false)}
 async function finish(cancel=false,hidden=false){
   if(!busy||finishing)return;
   finishing=true;$$('#live button,#cancel').forEach(b=>b.disabled=true);
@@ -180,7 +180,6 @@ async function finish(cancel=false,hidden=false){
 function toggle(){
   if(capture){assignKey(cfg.keys.record);return}
   if(!$('#confirm').hidden)return;
-  if(!$('#trayMenu').hidden)tray(false);
   if(dialog||!prefs.hidden||mode==='file')return;
   if(busy)finish();else start();
 }
@@ -206,7 +205,6 @@ const events={
   'hold-down'([id,external]){
     if(capture){assignKey(cfg.keys.record);return}
     if(held||answer||mode==='file'||dialog||!prefs.hidden)return;
-    if(!$('#trayMenu').hidden)tray(false);
     if(busy){finish();return}
     start(null,{id,external});
   },
@@ -255,17 +253,17 @@ const events={
     if(mode==='live')finish(false,true);
     if(answer)answer(false);
     clearTransient();
-    if(!$('#trayMenu').hidden)tray(false);
     if(dialog)closeFiles();
     if(!prefs.hidden)settings(false);
   },
-  tray(open){if(!updating)tray(open)},
+  'tray-request':point=>openTray(point),
+  'tray-action':action=>trayAction(action),
   toggle,choose
 };
 async function init(){
   await Promise.all(Object.entries(events).map(([name,cb])=>listen(name,e=>cb(e.payload))));
   await getCurrentWebviewWindow().onDragDropEvent(({payload})=>{
-    if(updating||busy||answer||dialog||!prefs.hidden||!$('#trayMenu').hidden)return;
+    if(updating||busy||answer||dialog||!prefs.hidden)return;
     $('#drop').hidden=!['enter','over'].includes(payload.type);
     if(payload.type==='drop'&&payload.paths.length){
       if(payload.paths.length===1)start(payload.paths[0]);else notice(tr('Перетащите один файл'),true)

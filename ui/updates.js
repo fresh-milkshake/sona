@@ -7,7 +7,7 @@ function previewLanguage(value){
   useLanguage(value);
   slide($('#languages'),language==='en'?1:0);
   hideTip();banner.hidden=true;
-  renderKeys();renderHint();deviceLabel();renderMemory();lockOptions();
+  renderSpeech();renderKeys();renderHint();deviceLabel();renderMemory();lockOptions();
   if(!transfer)renderModels();
   if(mode==='idle')$('#label').textContent=tr('Готово к записи');
   if(result){

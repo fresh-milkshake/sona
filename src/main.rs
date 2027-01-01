@@ -12,6 +12,7 @@ mod jobs;
 mod models;
 use models::{cancel_download, manage_model, model_status};
 mod sources;
+mod tray;
 mod update;
 use audio::{CANCEL, PAUSE, RUN, STOP};
 use jobs::{Control, Job};
@@ -154,19 +155,32 @@ fn main() {
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click {
                         button,
+                        position,
                         button_state: MouseButtonState::Up,
                         ..
                     } = event
                     {
                         let app = tray.app_handle();
-                        show(app);
-                        let _ = app.emit("tray", button == MouseButton::Right);
+                        match button {
+                            MouseButton::Left => show(app),
+                            MouseButton::Right => {
+                                let point = [position.x.round() as i32, position.y.round() as i32];
+                                let _ = app.emit_to("main", "tray-request", point);
+                            }
+                            _ => {}
+                        }
                     }
                 })
                 .build(app)?;
             Ok(())
         })
         .on_window_event(|w, e| {
+            if w.label() == "tray-menu" {
+                if matches!(e, WindowEvent::Focused(false)) {
+                    let _ = w.hide();
+                }
+                return;
+            }
             if let WindowEvent::CloseRequested { api, .. } = e {
                 api.prevent_close();
                 tuck(w.app_handle());
@@ -174,6 +188,9 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             present,
+            tray::popup_tray,
+            tray::position_tray,
+            tray::tray_action,
             hide_panel,
             start_hold,
             start,

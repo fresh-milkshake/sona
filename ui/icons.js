@@ -1,4 +1,5 @@
 const icons = {
+ "search": '<circle cx="10.8" cy="10.8" r="7.5"/><path d="m16.3 16.3 4.7 4.7"/>',
  "logo": "<g fill=\"none\" stroke=\"#9d9aff\" stroke-width=\"2.85\" stroke-linecap=\"round\"><path d=\"M3 11v3M7.5 6v12M12 3v18M16.5 6v12M21 10v3\"/></g>",
  "folder": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />",
  "hard-drive": "<path d=\"M10 16h.01\" />\n  <path d=\"M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\" />\n  <path d=\"M21.946 12.013H2.054\" />\n  <path d=\"M6 16h.01\" />",
