@@ -1,17 +1,46 @@
+<p align="left"><img src="icons/icon.png" width="64" alt="Sona"></p>
+
 # Sona
 
-A compact Windows app for **offline Russian dictation and audio transcription**. Hold a shortcut to type at the cursor or drop a recording onto the panel. Both engines run locally on the CPU.
+**English** · [Русский](README.ru.md)
 
-[![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)](#installation) [![Rust](https://img.shields.io/badge/Rust-1.92-222222?logo=rust)](https://www.rust-lang.org/) [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app/) [![FFmpeg](https://img.shields.io/badge/FFmpeg-007c32?logo=ffmpeg&logoColor=white)](https://ffmpeg.org/download.html#build-windows)
+Offline Russian dictation and audio transcription for Windows. Hold **Ctrl + Alt + Space** to speak, then release to type at the cursor. Sona runs on the CPU and keeps your audio on your computer.
 
-<p align="center"><img src="docs/screenshots/models.png" width="408" alt="Sona with TinyASR selected and GigaAM v4 available to download"></p>
+**[Download for Windows x64 →](https://github.com/fresh-milkshake/sona/releases/latest/download/Sona-Windows-x64.zip)**
+
+![Tauri](https://img.shields.io/badge/Tauri-2-24C8D8?style=for-the-badge&logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)
+![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime-594DD4?style=for-the-badge&logo=onnx&logoColor=white)
+![FFmpeg](https://img.shields.io/badge/FFmpeg-007808?style=for-the-badge&logo=ffmpeg&logoColor=white)
+
+| Dictation | File transcription |
+|:---:|:---:|
+| <img src="docs/screenshots/panel.png" width="370" alt="Dictation"> | <img src="docs/screenshots/transcription.png" width="370" alt="File transcription"> |
+
+## Features
+
+- Dictate into the active text field without switching windows or replacing the clipboard.
+- Drop a recording onto the panel, edit the transcript and save it as a TXT file.
+- Teach Sona how to spell names by correcting them in the editor. Review or forget saved corrections in settings.
+- Install, switch or remove models from the [model menu](docs/screenshots/models.png). Choose **TinyASR** (39 MiB) for dictation or **GigaAM v4** (241 MiB) for longer recordings.
 
 ## Installation
 
-1. Download [Sona for Windows x64](https://github.com/fresh-milkshake/sona/releases/latest/download/Sona-Windows-x64.zip), extract the folder and run `Sona.exe`. Requires an x86-64-v3 CPU and WebView2. For files, install FFmpeg and FFprobe on your PATH.
-2. Open the model menu and download **TinyASR** (39 MiB) for dictation or **GigaAM v4** (241 MiB) for longer speech. Install, switch or remove either model from the same menu.
-3. Hold **Ctrl + Alt + Space** to dictate. Release to insert the text. Use **Ctrl + O** to open a file and **Ctrl + S** to save the transcript.
+1. Extract the [ZIP archive](https://github.com/fresh-milkshake/sona/releases/latest/download/Sona-Windows-x64.zip) and run `Sona.exe`. Keep the `assets` folder next to it.
+2. Click **Выбрать модель** and download a model. No GitHub account is required. Once installed, recognition works offline.
+3. For audio files, add [FFmpeg and FFprobe](https://ffmpeg.org/download.html#build-windows) to your `PATH`. Microphone dictation works without them.
 
-[Model downloads](https://github.com/fresh-milkshake/sona/releases/tag/models-v1) use HTTPS and are verified with SHA-256. Public downloads require no sign-in. While the repository is private, allow Sona to use your Git Credential Manager login or set `SONA_GITHUB_TOKEN` with read access to repository contents.
+The Windows build requires an x86-64-v3 CPU and [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). The interface is in Russian.
 
-[User guide (RU)](README.txt) · [Build and tests (RU)](BUILD.txt) · [Third-party notices](assets/licenses)
+## Shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl + Alt + Space` | Hold to dictate, release to insert |
+| `Ctrl + Shift + P` | Pause or resume recording |
+| `Ctrl + Shift + M` | Toggle the mini panel while recording |
+| `Ctrl + O` / `Ctrl + S` | Open audio / save text |
+
+Change shortcuts under **Настройки → Клавиши**. Hiding the panel keeps Sona running in the system tray.
+
+[User guide (RU)](README.txt) · [Build and tests (RU)](BUILD.txt) · [Third-party licenses](assets/licenses)
