@@ -149,7 +149,7 @@ fn verify(version: &str, package: &[u8], signature: &[u8]) -> Result<()> {
 // Only the portable build's own files can be replaced. The model store, settings,
 // extra files in the install directory and data from the webview are never inputs.
 fn allowed(name: &str) -> bool {
-    matches!(name, "Sona.exe" | "README.txt" | "assets/onnxruntime.dll")
+    matches!(name, "Sona.exe" | "assets/onnxruntime.dll")
         || name.strip_prefix("assets/licenses/").is_some_and(|s| {
             s.ends_with(".txt")
                 && !s.starts_with('.')
@@ -393,6 +393,9 @@ mod tests {
         for n in [
             "../Sona.exe",
             "C:/Sona.exe",
+            "README.txt",
+            "BUILD.txt",
+            "prepare.ps1",
             "assets/main.tzf",
             "assets/licenses/../x.txt",
             "assets/licenses/a:stream.txt",

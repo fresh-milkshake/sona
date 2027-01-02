@@ -1,52 +1,29 @@
-<p align="left"><img src="icons/icon.png" width="64" alt="Sona"></p>
+<p><img src="icons/icon.png" width="64" alt="Sona"></p>
 
 # Sona
 
 [English](README.md) · **Русский**
 
-Диктовка и расшифровка речи для Windows. Зажмите **Ctrl + Alt + Пробел**, надиктуйте текст и отпустите клавиши. Sona вставит текст на месте курсора. Распознавание работает на процессоре, аудио остаётся на компьютере.
+Диктуйте текст в любом приложении или расшифровывайте аудиозаписи. После загрузки модели Sona работает без интернета. Звук остаётся на компьютере.
 
-**[Скачать для Windows x64 →](https://github.com/fresh-milkshake/sona/releases/latest/download/Sona-Windows-x64.zip)**
-
-![Tauri](https://img.shields.io/badge/Tauri-2-24C8D8?style=for-the-badge&logo=tauri&logoColor=white)
-![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)
-![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime-594DD4?style=for-the-badge&logo=onnx&logoColor=white)
-![FFmpeg](https://img.shields.io/badge/FFmpeg-007808?style=for-the-badge&logo=ffmpeg&logoColor=white)
+**[Скачать для Windows x64](https://github.com/fresh-milkshake/sona/releases/latest/download/Sona-Windows-x64.zip)**
 
 | Диктовка | Расшифровка файла |
 |:---:|:---:|
-| <img src="docs/screenshots/panel.png" width="370" alt="Диктовка"> | <img src="docs/screenshots/transcription.png" width="370" alt="Расшифровка файла"> |
+| <img src="docs/screenshots/panel.png" width="370" alt="Sona готова к записи"> | <img src="docs/screenshots/transcription.png" width="370" alt="Редактор расшифровки"> |
 
-## Возможности
+## Первый запуск
 
-- Диктуйте в активное поле без переключения окон. При вставке текста Sona сохраняет содержимое буфера обмена.
-- Перетащите запись на панель, отредактируйте расшифровку и сохраните её в TXT.
-- Исправляйте имена и названия в редакторе. Sona запоминает правки, а в настройках их можно посмотреть и удалить.
-- Скачивайте, переключайте и удаляйте модели в [одном меню](docs/screenshots/models.png). **TinyASR** (39 МиБ) включает английский, русский и украинский. **GigaAM v4** (241 МиБ) распознаёт английский и русский.
+1. Распакуйте архив целиком и запустите `Sona.exe`. Для запуска нужны процессор с поддержкой x86-64-v3 и [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
+2. Нажмите **[Выбрать модель](docs/screenshots/models.png)**. Для русского, английского или украинского скачайте **TinyASR** (39 МиБ). Если в записи чередуются русский и английский, попробуйте **GigaAM v4** (241 МиБ).
+3. Нажмите [код языка](docs/screenshots/speech.png) рядом с моделью и выберите язык речи. Язык интерфейса меняется отдельно в разделе **Настройки → Sona**.
 
-## Установка
+## Как пользоваться
 
-1. Распакуйте [архив](https://github.com/fresh-milkshake/sona/releases/latest/download/Sona-Windows-x64.zip) и запустите `Sona.exe`. Оставьте папку `assets` рядом с приложением.
-2. Нажмите **Выбрать модель** и скачайте нужную модель. Аккаунт GitHub не требуется. После установки можно работать без интернета.
-3. Для расшифровки файлов добавьте [FFmpeg и FFprobe](https://ffmpeg.org/download.html#build-windows) в `PATH`. Для диктовки с микрофона они не нужны.
+- **Диктовка.** Поставьте курсор в нужное поле, зажмите `Ctrl + Alt + Пробел` и говорите. Отпустите клавиши, чтобы вставить текст.
+- **Расшифровка файла.** Установите [FFmpeg и FFprobe](https://ffmpeg.org/download.html#build-windows) и добавьте их в `PATH`. Перетащите запись на панель, отредактируйте текст и нажмите `Ctrl + S` для сохранения в TXT.
+- **Выход.** Нажмите правой кнопкой на [значок в трее](docs/screenshots/tray.png) и выберите **Выйти из Sona**.
 
-Нажмите [код языка](docs/screenshots/speech.png) рядом с моделью и начните вводить название или код. Английский и русский всегда сверху. В TinyASR дополнительные пакеты доступны через **Ещё языки**. GigaAM учитывает выбор в спорных местах и продолжает узнавать слова на обоих языках. Sona запоминает выбор для каждой модели. Язык интерфейса меняется отдельно в разделе **Настройки → Sona**.
+# License
 
-Для запуска нужны процессор с поддержкой x86-64-v3 и [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
-
-## Обновления
-
-При запуске и каждые 12 часов Sona проверяет [новые релизы на GitHub](https://github.com/fresh-milkshake/sona/releases/latest). Точка на шестерёнке означает, что доступна новая стабильная версия. В разделе **Настройки → Sona** можно установить её, проверить обновления вручную или отключить автопроверку. Перед заменой файлов Sona проверит подпись архива. Сохраните текст перед перезапуском.
-
-## Горячие клавиши
-
-| Сочетание | Действие |
-|---|---|
-| `Ctrl + Alt + Пробел` | Удерживать для диктовки, отпустить для вставки |
-| `Ctrl + Shift + P` | Приостановить или продолжить запись |
-| `Ctrl + Shift + M` | Переключить мини-панель во время записи |
-| `Ctrl + O` / `Ctrl + S` | Открыть аудио / сохранить текст |
-
-Сочетания можно изменить в разделе **Настройки → Клавиши**. Левый клик по значку в трее открывает панель, правый — [меню у значка](docs/screenshots/tray.png).
-
-[Руководство](README.txt) · [Сборка и тесты](BUILD.txt) · [Лицензии компонентов](assets/licenses)
+Sona распространяется по [лицензии MIT](LICENSE).

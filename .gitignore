@@ -25,3 +25,6 @@ __pycache__/
 *.sig
 /local/
 /publish.ps1
+/BUILD.txt
+/README.txt
+/prepare.ps1

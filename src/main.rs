@@ -150,7 +150,8 @@ fn main() {
             app.manage(Binding::default());
             app.manage(Holds::default());
             TrayIconBuilder::with_id("sona")
-                .icon(app.default_window_icon().unwrap().clone())
+                .icon(tauri::include_image!("icons/tray.png"))
+                .tooltip("Sona")
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click {
